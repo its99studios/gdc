@@ -32,4 +32,4 @@ dialogue introduction:
 ```
 # Backwards Compatability
 
-All GDC scripts shouldn't break in future versions.
+New GDC features will be backported for the past 3 generations.
