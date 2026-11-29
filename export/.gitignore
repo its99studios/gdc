@@ -1,1 +1,6 @@
-*.uid
+# Godot-generated files
+.godot/
+
+# C# build artifacts
+bin/
+obj/
