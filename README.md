@@ -32,4 +32,4 @@ dialogue introduction:
 ```
 # Backwards Compatability
 
-New GDC features will be backported for the past 3 generations.
+New GDC features will be backported for the past 2 generations.
