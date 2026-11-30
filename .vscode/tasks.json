@@ -2,14 +2,24 @@
     "version": "2.0.0",
     "tasks": [
         {
-            "label": "Watch Packages",
+            "label": "Build GDC Solution",
             "type": "process",
-            "command": "dotnet",
+            "command": "watchexec",
             "args": [
-                "watch",
-                "build"
+                "--watch",
+                "packages",
+                "--exts",
+                "cs,csproj",
+                "--",
+                "dotnet",
+                "build",
+                "GDC.slnx"
             ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
             "problemMatcher": "$msCompile",
+            "isBackground": true,
             "runOptions": {
                 "runOn": "folderOpen"
             },
