@@ -1,0 +1,29 @@
+<Project>
+    <PropertyGroup>
+        <GDCDevBuildFile>$(MSBuildThisFileDirectory)DEVBUILD</GDCDevBuildFile>
+    </PropertyGroup>
+
+    <Target Name="ReadGDCDevBuild" BeforeTargets="GenerateAssemblyInfo">
+        <Error
+            Condition="!Exists('$(GDCDevBuildFile)')"
+            Text="GDC build configuration file DEVBUILD is missing." />
+
+        <ReadLinesFromFile File="$(GDCDevBuildFile)">
+            <Output
+                TaskParameter="Lines"
+                ItemName="_GDCDevBuildLine" />
+        </ReadLinesFromFile>
+
+        <PropertyGroup>
+            <GDCIsDevBuild>@(_GDCDevBuildLine)</GDCIsDevBuild>
+        </PropertyGroup>
+
+        <Error
+            Condition="'$(GDCIsDevBuild)' != 'true' And '$(GDCIsDevBuild)' != 'false'"
+            Text="DEVBUILD must contain exactly 'true' or 'false'." />
+
+        <ItemGroup>
+            <AssemblyMetadata Include="GDCIsDevBuild" Value="$(GDCIsDevBuild)" />
+        </ItemGroup>
+    </Target>
+</Project>
