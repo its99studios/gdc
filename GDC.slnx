@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/packages/">
+    <Project Path="packages/GDC.Core/GDC.Core.csproj" />
+  </Folder>
+</Solution>
