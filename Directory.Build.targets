@@ -1,29 +1,29 @@
 <Project>
     <PropertyGroup>
         <GDCDevBuildFile>$(MSBuildThisFileDirectory)DEVBUILD</GDCDevBuildFile>
+        <GDCBuildMetadataFile>$(IntermediateOutputPath)GDCBuildMetadata.g.cs</GDCBuildMetadataFile>
     </PropertyGroup>
 
-    <Target Name="ReadGDCDevBuild" BeforeTargets="GenerateAssemblyInfo">
+    <Target Name="GenerateGDCBuildMetadata" BeforeTargets="CoreCompile">
         <Error
             Condition="!Exists('$(GDCDevBuildFile)')"
             Text="GDC build configuration file DEVBUILD is missing." />
 
         <ReadLinesFromFile File="$(GDCDevBuildFile)">
-            <Output
-                TaskParameter="Lines"
-                ItemName="_GDCDevBuildLine" />
+            <Output TaskParameter="Lines" PropertyName="GDCIsDevBuild" />
         </ReadLinesFromFile>
-
-        <PropertyGroup>
-            <GDCIsDevBuild>@(_GDCDevBuildLine)</GDCIsDevBuild>
-        </PropertyGroup>
 
         <Error
             Condition="'$(GDCIsDevBuild)' != 'true' And '$(GDCIsDevBuild)' != 'false'"
             Text="DEVBUILD must contain exactly 'true' or 'false'." />
 
+        <WriteLinesToFile
+            File="$(GDCBuildMetadataFile)"
+            Lines="[assembly: System.Reflection.AssemblyMetadataAttribute(&quot;GDCIsDevBuild&quot;, &quot;$(GDCIsDevBuild)&quot;)]"
+            Overwrite="true" />
+
         <ItemGroup>
-            <AssemblyMetadata Include="GDCIsDevBuild" Value="$(GDCIsDevBuild)" />
+            <Compile Include="$(GDCBuildMetadataFile)" />
         </ItemGroup>
     </Target>
 </Project>

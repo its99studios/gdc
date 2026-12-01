@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace GDC.Core.Versioning;
 
 public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersion>
@@ -5,9 +7,26 @@ public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersi
 	public int major { get; }
 	public int minor { get; }
 	public int patch { get; }
-	public bool isDevBuild { get; }
 
-	public GDCVersion(int major, int minor, int patch, bool isDevBuild = false)
+	private static readonly bool _isDevBuild = ReadDevBuildStatus();
+
+	public bool isDevBuild => _isDevBuild;
+
+	private static bool ReadDevBuildStatus()
+	{
+		Assembly assembly = typeof(GDCVersion).Assembly;
+
+		AssemblyMetadataAttribute? metadata =
+			assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+				.FirstOrDefault(attribute => attribute.Key == "GDCIsDevBuild");
+
+		if (metadata is null || !bool.TryParse(metadata.Value, out bool result))
+			throw new InvalidOperationException(
+				"GDC development-build metadata is missing or invalid.");
+
+		return result;
+	}
+	public GDCVersion(int major, int minor, int patch)
 	{
 		if (major < 0)
 			throw new ArgumentOutOfRangeException(nameof(major));
@@ -21,7 +40,6 @@ public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersi
 		this.major = major;
 		this.minor = minor;
 		this.patch = patch;
-		this.isDevBuild = isDevBuild;
 	}
 
 	public int CompareTo(GDCVersion other)
