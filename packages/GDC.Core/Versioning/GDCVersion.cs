@@ -53,7 +53,7 @@ public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersi
 		result = patch.CompareTo(other.patch);
 		if (result != 0) return result;
 
-		return other.isDevBuild.CompareTo(isDevBuild);
+		return 0;
 	}
 
 	public bool Equals(GDCVersion other)
