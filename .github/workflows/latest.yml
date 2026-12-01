@@ -3,7 +3,7 @@ name: GDC Latest
 on:
   push:
     branches:
-      - main
+      - "**"
 
 permissions:
   contents: write
@@ -15,6 +15,7 @@ concurrency:
 jobs:
   publish:
     name: Publish Development Release
+    if: ${{ !contains(github.ref, 'no-cd') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -23,16 +24,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check commit message
+      - name: Check development build flag
         id: release
         run: |
-          COMMIT_MESSAGE=$(git log -1 --format=%s "$GITHUB_SHA")
+          DEVBUILD=$(tr -d '[:space:]' < DEVBUILD)
 
-          if [[ "$COMMIT_MESSAGE" == *"[Release]"* ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Release commit detected. Skipping development release."
-          else
+          if [[ "$DEVBUILD" == "true" ]]; then
             echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Development build enabled."
+          elif [[ "$DEVBUILD" == "false" ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Development build disabled. Skipping release."
+          else
+            echo "Invalid DEVBUILD value: '$DEVBUILD'"
+            exit 1
           fi
 
       - name: Update latest tag
@@ -45,6 +50,16 @@ jobs:
         if: steps.release.outputs.skip != 'true'
         id: commit
         run: echo "short_sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Delete previous GDC Latest release
+        if: steps.release.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release delete latest --yes
+            echo "Deleted previous GDC Latest release."
+          fi
 
       - name: Publish GDC Latest
         if: steps.release.outputs.skip != 'true'
