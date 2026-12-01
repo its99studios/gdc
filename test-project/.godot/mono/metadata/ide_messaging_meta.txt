@@ -1,2 +1,0 @@
-﻿38489
-/usr/lib/godot-rc/Godot_v4.8-rc1_mono_linux.x86_64
