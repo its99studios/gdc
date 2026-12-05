@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace GDC.Core.Bytecode;
 
 public class GDCBytecodeHeader
@@ -21,20 +23,33 @@ public class GDCBytecodeHeader
 
 	public void Write(BinaryWriter writer)
 	{
-		writer.Write(MAGIC_SIGNATURE.ToCharArray());
+		ArgumentNullException.ThrowIfNull(writer);
+
+		writer.Write(Encoding.ASCII.GetBytes(MAGIC_SIGNATURE));
 		writer.Write(bytecodeVersion);
 		writer.Write(payloadLength);
 	}
 
 	public static GDCBytecodeHeader Read(BinaryReader reader)
 	{
-		string magicSignature = new(reader.ReadChars(4));
+		ArgumentNullException.ThrowIfNull(reader);
 
-		if (magicSignature != MAGIC_SIGNATURE)
+		byte[] magicSignature = reader.ReadBytes(Encoding.ASCII.GetByteCount(MAGIC_SIGNATURE));
+
+		if (magicSignature.Length != Encoding.ASCII.GetByteCount(MAGIC_SIGNATURE))
+			throw new EndOfStreamException("The GDC bytecode header is incomplete.");
+
+		if (!magicSignature.SequenceEqual(Encoding.ASCII.GetBytes(MAGIC_SIGNATURE)))
 			throw new InvalidDataException("Invalid GDC bytecode signature.");
 
 		int bytecodeVersion = reader.ReadInt32();
 		long payloadLength = reader.ReadInt64();
+
+		if (bytecodeVersion < 0)
+			throw new InvalidDataException("The GDC bytecode version cannot be negative.");
+
+		if (payloadLength < 0)
+			throw new InvalidDataException("The GDC bytecode payload length cannot be negative.");
 
 		return new GDCBytecodeHeader(bytecodeVersion, payloadLength);
 	}
