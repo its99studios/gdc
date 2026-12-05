@@ -1,4 +1,5 @@
 using GDC.Core.Bytecode;
+using Xunit;
 
 namespace GDC.Core.Tests.Bytecode;
 
