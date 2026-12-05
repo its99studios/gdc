@@ -6,7 +6,7 @@ public class GDCStringTable
 {
 	private readonly List<byte[]> _stringData = [];
 	private readonly List<byte> _stringTypes = [];
-	private readonly Dictionary<(byte stringType, string value), ulong> _indices = [];
+	private readonly Dictionary<(byte stringType, string value), ulong> _indices = new();
 
 	public int count => _stringData.Count;
 
