@@ -89,7 +89,7 @@ public class GDCInstructionWriter
 		LEB128.WriteUnsigned(writer, speakerIndex);
 	}
 
-	private static void WriteChoice(
+	private void WriteChoice(
 		BinaryWriter writer,
 		GDCChoiceInstruction instruction,
 		GDCStringTable stringTable)
