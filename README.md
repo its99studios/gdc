@@ -1,10 +1,8 @@
-*From v1.1.0 onward, the plugin uses the .ngdc (**Not GDScript Compiled**) extension to remove conflicts with .gdc.*
+*From v2.0 onward, the plugin uses the .gdc2 extension for dialogue scripts.*
 # GDC - Godot Dialogue Compositor
 ![Icon is Godot but pink ;)](export/icon.svg)
 
 GDC is a **language and runtime made for handling dialogue in Godot**. It has syntax similar to GDScript and integrates perfectly into Godot.
-
-From [example.ngdc](example.ngdc):
 
 ```
 character ExampleGuy
@@ -32,3 +30,6 @@ dialogue introduction:
 	
 	end
 ```
+# Backwards Compatability
+
+New GDC features will be backported for the past 2 generations.
