@@ -29,9 +29,7 @@ public class GDCInstructionWriterTests
 
 		instructionWriter.Write(binaryWriter, instruction, stringTable);
 
-		Assert.Equal(
-			[(byte)GDCOpcode.Say, 0x00, 0x00],
-			stream.ToArray());
+		Assert.Equal([(byte)GDCOpcode.Say, 0x00, 0x00], stream.ToArray());
 		Assert.Equal(1, stringTable.count);
 	}
 
@@ -46,9 +44,7 @@ public class GDCInstructionWriterTests
 
 		instructionWriter.Write(binaryWriter, instruction, stringTable);
 
-		Assert.Equal(
-			[(byte)GDCOpcode.Say, 0x00, 0x02, 0x01],
-			stream.ToArray());
+		Assert.Equal([(byte)GDCOpcode.Say, 0x00, 0x02, 0x01], stream.ToArray());
 		Assert.Equal(2, stringTable.count);
 	}
 
@@ -107,9 +103,7 @@ public class GDCInstructionWriterTests
 
 		instructionWriter.Write(binaryWriter, instruction, stringTable);
 
-		Assert.Equal(
-			[(byte)GDCOpcode.SetSpeaker, 0x00],
-			stream.ToArray());
+		Assert.Equal([(byte)GDCOpcode.SetSpeaker, 0x00], stream.ToArray());
 		Assert.Equal(1, stringTable.count);
 	}
 
@@ -125,9 +119,7 @@ public class GDCInstructionWriterTests
 
 		instructionWriter.Write(binaryWriter, instruction, stringTable);
 
-		Assert.Equal(
-			[(byte)GDCOpcode.SetSpeaker, 0x00],
-			stream.ToArray());
+		Assert.Equal([(byte)GDCOpcode.SetSpeaker, 0x00], stream.ToArray());
 		Assert.Equal(1, stringTable.count);
 	}
 
@@ -139,10 +131,7 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 		GDCStringTable stringTable = new();
 
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCWaitInstruction(1.5f),
-			stringTable);
+		instructionWriter.Write(binaryWriter, new GDCWaitInstruction(1.5f), stringTable);
 
 		byte[] expected = [
 			(byte)GDCOpcode.Wait,
@@ -160,10 +149,7 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 		GDCStringTable stringTable = new();
 
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCWaitInstruction(3u),
-			stringTable);
+		instructionWriter.Write(binaryWriter, new GDCWaitInstruction(3u), stringTable);
 
 		byte[] expected = [
 			(byte)GDCOpcode.Wait,
@@ -181,10 +167,7 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 		GDCStringTable stringTable = new();
 
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCWaitInstruction(0u),
-			stringTable);
+		instructionWriter.Write(binaryWriter, new GDCWaitInstruction(0u), stringTable);
 
 		byte[] expected = [
 			(byte)GDCOpcode.Wait,
@@ -238,15 +221,45 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 		GDCStringTable stringTable = new();
 
+		instructionWriter.Write(binaryWriter, new GDCChoiceInstruction(), stringTable);
+
+		Assert.Equal([(byte)GDCOpcode.Choice, 0x00], stream.ToArray());
+		Assert.Equal(0, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_EventInstruction_WritesEventNameIndex()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
 		instructionWriter.Write(
 			binaryWriter,
-			new GDCChoiceInstruction(),
+			new GDCEventInstruction("open_door"),
 			stringTable);
 
-		Assert.Equal(
-			[(byte)GDCOpcode.Choice, 0x00],
-			stream.ToArray());
-		Assert.Equal(0, stringTable.count);
+		Assert.Equal([(byte)GDCOpcode.Event, 0x00], stream.ToArray());
+		Assert.Equal(1, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_EventInstruction_ReusesExistingEventNameIndex()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		stringTable.Add(GDCStringTable.EVENT_NAME, "open_door");
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCEventInstruction("open_door"),
+			stringTable);
+
+		Assert.Equal([(byte)GDCOpcode.Event, 0x00], stream.ToArray());
+		Assert.Equal(1, stringTable.count);
 	}
 
 	[Fact]
