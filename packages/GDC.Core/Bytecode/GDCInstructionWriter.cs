@@ -21,6 +21,10 @@ public class GDCInstructionWriter
 				WriteSay(writer, say, stringTable);
 				break;
 
+			case GDCSetSpeakerInstruction setSpeaker:
+				WriteSetSpeaker(writer, setSpeaker, stringTable);
+				break;
+
 			default:
 				throw new NotSupportedException(
 					$"Instruction type '{instruction.GetType().Name}' is not supported.");
@@ -64,4 +68,17 @@ public class GDCInstructionWriter
 		if (instruction.has_auto_advance)
 			writer.Write(instruction.auto_advance_seconds);
 	}
+	private static void WriteSetSpeaker(
+		BinaryWriter writer,
+		GDCSetSpeakerInstruction instruction,
+		GDCStringTable stringTable)
+	{
+		ulong speakerIndex = stringTable.Add(
+			GDCStringTable.CHARACTER_NAME,
+			instruction.speaker);
+
+		writer.Write((byte)GDCOpcode.SetSpeaker);
+		LEB128.WriteUnsigned(writer, speakerIndex);
+	}
+
 }
