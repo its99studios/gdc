@@ -35,11 +35,34 @@ public class GDCInstructionTests
 	}
 
 	[Fact]
-	public void WaitInstruction_StoresFloatDuration()
+	public void WaitInstruction_StoresSeconds()
 	{
 		GDCWaitInstruction instruction = new(1.5f);
 
-		Assert.Equal(1.5f, instruction.duration);
+		Assert.Equal(GDCWaitUnit.Seconds, instruction.unit);
+		Assert.Equal(1.5f, instruction.seconds);
+		Assert.Equal(0u, instruction.frames);
+	}
+
+	[Fact]
+	public void WaitInstruction_StoresFrames()
+	{
+		GDCWaitInstruction instruction = new(3u);
+
+		Assert.Equal(GDCWaitUnit.Frames, instruction.unit);
+		Assert.Equal(0.0f, instruction.seconds);
+		Assert.Equal(3u, instruction.frames);
+	}
+
+	[Theory]
+	[InlineData(-1.0f)]
+	[InlineData(float.NaN)]
+	[InlineData(float.PositiveInfinity)]
+	[InlineData(float.NegativeInfinity)]
+	public void WaitInstruction_RejectsInvalidSeconds(float seconds)
+	{
+		Assert.Throws<ArgumentOutOfRangeException>(() =>
+			new GDCWaitInstruction(seconds));
 	}
 
 	[Fact]
