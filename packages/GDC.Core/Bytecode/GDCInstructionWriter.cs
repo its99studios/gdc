@@ -25,6 +25,10 @@ public class GDCInstructionWriter
 				WriteSetSpeaker(writer, setSpeaker, stringTable);
 				break;
 
+			case GDCWaitInstruction wait:
+				WriteWait(writer, wait);
+				break;
+
 			default:
 				throw new NotSupportedException(
 					$"Instruction type '{instruction.GetType().Name}' is not supported.");
@@ -79,6 +83,29 @@ public class GDCInstructionWriter
 
 		writer.Write((byte)GDCOpcode.SetSpeaker);
 		LEB128.WriteUnsigned(writer, speakerIndex);
+	}
+
+	private static void WriteWait(
+		BinaryWriter writer,
+		GDCWaitInstruction instruction)
+	{
+		writer.Write((byte)GDCOpcode.Wait);
+		writer.Write((byte)instruction.unit);
+
+		switch (instruction.unit)
+		{
+			case GDCWaitUnit.Seconds:
+				writer.Write(instruction.seconds);
+				break;
+
+			case GDCWaitUnit.Frames:
+				writer.Write(instruction.frames);
+				break;
+
+			default:
+				throw new InvalidOperationException(
+					$"Wait unit '{instruction.unit}' is not supported.");
+		}
 	}
 
 }
