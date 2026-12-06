@@ -97,6 +97,41 @@ public class GDCInstructionWriterTests
 	}
 
 	[Fact]
+	public void Write_SetSpeakerInstruction_WritesCharacterNameIndex()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		GDCSetSpeakerInstruction instruction = new("Troy");
+
+		instructionWriter.Write(binaryWriter, instruction, stringTable);
+
+		Assert.Equal(
+			[(byte)GDCOpcode.SetSpeaker, 0x00],
+			stream.ToArray());
+		Assert.Equal(1, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_SetSpeakerInstruction_ReusesExistingCharacterNameIndex()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		stringTable.Add(GDCStringTable.CHARACTER_NAME, "Troy");
+		GDCSetSpeakerInstruction instruction = new("Troy");
+
+		instructionWriter.Write(binaryWriter, instruction, stringTable);
+
+		Assert.Equal(
+			[(byte)GDCOpcode.SetSpeaker, 0x00],
+			stream.ToArray());
+		Assert.Equal(1, stringTable.count);
+	}
+
+	[Fact]
 	public void Write_UnsupportedInstruction_ThrowsNotSupportedExceptionWithoutWriting()
 	{
 		using MemoryStream stream = new();
