@@ -264,10 +264,7 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 		GDCStringTable stringTable = new();
 
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCSwitchInstruction("chapter_two"),
-			stringTable);
+		instructionWriter.Write(binaryWriter, new GDCSwitchInstruction("chapter_two"), stringTable);
 
 		Assert.Equal([(byte)GDCOpcode.Switch, 0x00], stream.ToArray());
 		Assert.Equal(1, stringTable.count);
@@ -282,13 +279,63 @@ public class GDCInstructionWriterTests
 		GDCStringTable stringTable = new();
 		stringTable.Add(GDCStringTable.DIALOGUE_IDENTIFIER, "chapter_two");
 
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCSwitchInstruction("chapter_two"),
-			stringTable);
+		instructionWriter.Write(binaryWriter, new GDCSwitchInstruction("chapter_two"), stringTable);
 
 		Assert.Equal([(byte)GDCOpcode.Switch, 0x00], stream.ToArray());
 		Assert.Equal(1, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_ExtendsInstruction_WritesMultipleParentIndicesInOrder()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCExtendsInstruction(["base_dialogue", "shared_dialogue"]),
+			stringTable);
+
+		Assert.Equal(
+			[(byte)GDCOpcode.Extends, 0x02, 0x00, 0x01],
+			stream.ToArray());
+		Assert.Equal(2, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_ExtendsInstructionWithNoParents_WritesZeroParentCount()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(binaryWriter, new GDCExtendsInstruction(), stringTable);
+
+		Assert.Equal([(byte)GDCOpcode.Extends, 0x00], stream.ToArray());
+		Assert.Equal(0, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_ExtendsInstruction_ReusesDialogueIdentifierIndices()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		stringTable.Add(GDCStringTable.DIALOGUE_IDENTIFIER, "base_dialogue");
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCExtendsInstruction(["base_dialogue", "shared_dialogue"]),
+			stringTable);
+
+		Assert.Equal(
+			[(byte)GDCOpcode.Extends, 0x02, 0x00, 0x01],
+			stream.ToArray());
+		Assert.Equal(2, stringTable.count);
 	}
 
 	[Fact]
