@@ -1,0 +1,62 @@
+namespace GDC.Core.Bytecode;
+
+public class GDCBytecodeWriter
+{
+	public void Write(Stream stream, IEnumerable<GDCBytecodeDialogue> dialogues, int bytecodeVersion)
+	{
+		ArgumentNullException.ThrowIfNull(stream);
+		ArgumentNullException.ThrowIfNull(dialogues);
+
+		if (!stream.CanWrite)
+			throw new ArgumentException("The destination stream must be writable.", nameof(stream));
+
+		List<GDCBytecodeDialogue> dialogueList = dialogues.ToList();
+
+		if (dialogueList.Any(dialogue => dialogue is null))
+			throw new ArgumentException("Dialogues cannot contain null entries.", nameof(dialogues));
+
+		GDCStringTable stringTable = new();
+		GDCInstructionWriter instructionWriter = new();
+		List<byte[]> instructionData = [];
+
+		foreach (GDCBytecodeDialogue dialogue in dialogueList)
+		{
+			using MemoryStream dialogueStream = new();
+			using (BinaryWriter dialogueWriter = new(dialogueStream, System.Text.Encoding.UTF8, leaveOpen: true))
+			{
+				foreach (GDCInstruction instruction in dialogue.instructions)
+					instructionWriter.Write(dialogueWriter, instruction, stringTable);
+			}
+
+			instructionData.Add(dialogueStream.ToArray());
+		}
+
+		ulong totalInstructionDataLength = 0;
+		GDCDialogueDirectory directory = new();
+
+		foreach (byte[] data in instructionData)
+		{
+			directory.Add(totalInstructionDataLength, (ulong)data.Length);
+			totalInstructionDataLength = checked(totalInstructionDataLength + (ulong)data.Length);
+		}
+
+		using MemoryStream payloadStream = new();
+		using (BinaryWriter payloadWriter = new(payloadStream, System.Text.Encoding.UTF8, leaveOpen: true))
+		{
+			GDCBytecodeMetadata metadata = new((ulong)dialogueList.Count, totalInstructionDataLength);
+			metadata.Write(payloadWriter);
+			directory.Write(payloadWriter);
+			stringTable.Write(payloadWriter);
+
+			foreach (byte[] data in instructionData)
+				payloadWriter.Write(data);
+		}
+
+		byte[] payload = payloadStream.ToArray();
+
+		using BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+		GDCBytecodeHeader header = new(bytecodeVersion, payload.LongLength);
+		header.Write(writer);
+		writer.Write(payload);
+	}
+}
