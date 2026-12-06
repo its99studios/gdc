@@ -24,7 +24,7 @@ public class GDCBytecodeWriterTests
 		Assert.Equal(3, header.payloadLength);
 		Assert.Equal(0UL, metadata.dialogueCount);
 		Assert.Equal(0UL, metadata.instructionDataLength);
-		Assert.Equal(0x00, reader.ReadByte());
+		Assert.Equal((byte)0x00, reader.ReadByte());
 		Assert.Equal(stream.Length, stream.Position);
 	}
 
@@ -52,14 +52,14 @@ public class GDCBytecodeWriterTests
 		Assert.Equal(1UL, metadata.dialogueCount);
 		Assert.Equal(4UL, metadata.instructionDataLength);
 
-		GDCDialogueDirectoryEntry entry = Assert.Single(directory.entries);
+		GDCDialogueDirectory.GDCDialogueDirectoryEntry entry = Assert.Single(directory.entries);
 		Assert.Equal(0UL, entry.dialogueId);
 		Assert.Equal(0UL, entry.instructionOffset);
 		Assert.Equal(4UL, entry.instructionLength);
 
-		Assert.Equal(0x01, reader.ReadByte());
+		Assert.Equal((byte)0x01, reader.ReadByte());
 		Assert.Equal(GDCStringTable.DIALOGUE_TEXT, reader.ReadByte());
-		Assert.Equal(0x05, reader.ReadByte());
+		Assert.Equal((byte)0x05, reader.ReadByte());
 		Assert.Equal("Hello", System.Text.Encoding.UTF8.GetString(reader.ReadBytes(5)));
 
 		Assert.Equal((byte)GDCOpcode.Say, reader.ReadByte());
