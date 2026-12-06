@@ -132,6 +132,69 @@ public class GDCInstructionWriterTests
 	}
 
 	[Fact]
+	public void Write_WaitSecondsInstruction_WritesFloat32Duration()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCWaitInstruction(1.5f),
+			stringTable);
+
+		byte[] expected = [
+			(byte)GDCOpcode.Wait,
+			(byte)GDCWaitUnit.Seconds,
+			.. BitConverter.GetBytes(1.5f)
+		];
+		Assert.Equal(expected, stream.ToArray());
+	}
+
+	[Fact]
+	public void Write_WaitFramesInstruction_WritesUInt32Duration()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCWaitInstruction(3u),
+			stringTable);
+
+		byte[] expected = [
+			(byte)GDCOpcode.Wait,
+			(byte)GDCWaitUnit.Frames,
+			.. BitConverter.GetBytes(3u)
+		];
+		Assert.Equal(expected, stream.ToArray());
+	}
+
+	[Fact]
+	public void Write_WaitZeroFramesInstruction_WritesZeroDuration()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCWaitInstruction(0u),
+			stringTable);
+
+		byte[] expected = [
+			(byte)GDCOpcode.Wait,
+			(byte)GDCWaitUnit.Frames,
+			0x00, 0x00, 0x00, 0x00
+		];
+		Assert.Equal(expected, stream.ToArray());
+	}
+
+	[Fact]
 	public void Write_UnsupportedInstruction_ThrowsNotSupportedExceptionWithoutWriting()
 	{
 		using MemoryStream stream = new();
