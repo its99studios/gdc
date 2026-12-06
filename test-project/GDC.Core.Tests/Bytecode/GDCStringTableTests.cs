@@ -89,9 +89,9 @@ public class GDCStringTableTests
 
 		Assert.Equal(2, stringTable.count);
 		Assert.Equal("A", stringTable.Get(0));
-		Assert.Equal(GDCStringTable.DIALOGUE_TEXT, stringTable.GetType(0));
+		Assert.Equal(GDCStringTable.DIALOGUE_TEXT, stringTable.GetStringType(0));
 		Assert.Equal("é", stringTable.Get(1));
-		Assert.Equal(GDCStringTable.CHARACTER_NAME, stringTable.GetType(1));
+		Assert.Equal(GDCStringTable.CHARACTER_NAME, stringTable.GetStringType(1));
 	}
 
 	[Fact]
