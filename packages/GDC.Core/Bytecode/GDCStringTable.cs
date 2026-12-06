@@ -44,7 +44,7 @@ public class GDCStringTable
 		return _strictUtf8.GetString(_stringData[(int)index]);
 	}
 
-	public byte GetType(ulong index)
+	public byte GetStringType(ulong index)
 	{
 		if (index >= (ulong)_stringTypes.Count)
 			throw new ArgumentOutOfRangeException(nameof(index));
