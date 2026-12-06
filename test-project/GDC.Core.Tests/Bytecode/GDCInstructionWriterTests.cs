@@ -11,21 +11,101 @@ public class GDCInstructionWriterTests
 		using MemoryStream stream = new();
 		using BinaryWriter binaryWriter = new(stream);
 		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
 
-		instructionWriter.Write(binaryWriter, new GDCEndInstruction());
+		instructionWriter.Write(binaryWriter, new GDCEndInstruction(), stringTable);
 
 		Assert.Equal([(byte)GDCOpcode.End], stream.ToArray());
 	}
 
 	[Fact]
-	public void Write_UnsupportedInstruction_ThrowsNotSupportedException()
+	public void Write_SayInstruction_WritesTextIndexAndNoFlags()
 	{
 		using MemoryStream stream = new();
 		using BinaryWriter binaryWriter = new(stream);
 		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		GDCSayInstruction instruction = new("Hello");
+
+		instructionWriter.Write(binaryWriter, instruction, stringTable);
+
+		Assert.Equal(
+			[(byte)GDCOpcode.Say, 0x00, 0x00],
+			stream.ToArray());
+		Assert.Equal(1, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_SayInstructionWithSpeaker_WritesSpeakerIndexAndFlag()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		GDCSayInstruction instruction = new("Hello", "Troy");
+
+		instructionWriter.Write(binaryWriter, instruction, stringTable);
+
+		Assert.Equal(
+			[(byte)GDCOpcode.Say, 0x00, 0x02, 0x01],
+			stream.ToArray());
+		Assert.Equal(2, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_SayInstructionWithAutoAdvance_WritesDurationAndFlag()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		GDCSayInstruction instruction = new("Hello")
+		{
+			has_auto_advance = true,
+			auto_advance_seconds = 1.5f
+		};
+
+		instructionWriter.Write(binaryWriter, instruction, stringTable);
+
+		byte[] expected = [(byte)GDCOpcode.Say, 0x00, 0x01, .. BitConverter.GetBytes(1.5f)];
+		Assert.Equal(expected, stream.ToArray());
+	}
+
+	[Fact]
+	public void Write_SayInstructionWithBothOptionalFields_WritesBothFields()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		GDCSayInstruction instruction = new("Hello", "Troy")
+		{
+			has_auto_advance = true,
+			auto_advance_seconds = 2.5f
+		};
+
+		instructionWriter.Write(binaryWriter, instruction, stringTable);
+
+		byte[] expected = [
+			(byte)GDCOpcode.Say,
+			0x00,
+			0x03,
+			0x01,
+			.. BitConverter.GetBytes(2.5f)
+		];
+		Assert.Equal(expected, stream.ToArray());
+	}
+
+	[Fact]
+	public void Write_UnsupportedInstruction_ThrowsNotSupportedExceptionWithoutWriting()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
 
 		Assert.Throws<NotSupportedException>(() =>
-			instructionWriter.Write(binaryWriter, new UnsupportedInstruction()));
+			instructionWriter.Write(binaryWriter, new UnsupportedInstruction(), stringTable));
 
 		Assert.Empty(stream.ToArray());
 	}
@@ -36,7 +116,7 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 
 		Assert.Throws<ArgumentNullException>(() =>
-			instructionWriter.Write(null!, new GDCEndInstruction()));
+			instructionWriter.Write(null!, new GDCEndInstruction(), new GDCStringTable()));
 	}
 
 	[Fact]
@@ -47,7 +127,18 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 
 		Assert.Throws<ArgumentNullException>(() =>
-			instructionWriter.Write(binaryWriter, null!));
+			instructionWriter.Write(binaryWriter, null!, new GDCStringTable()));
+	}
+
+	[Fact]
+	public void Write_NullStringTable_ThrowsArgumentNullException()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+
+		Assert.Throws<ArgumentNullException>(() =>
+			instructionWriter.Write(binaryWriter, new GDCEndInstruction(), null!));
 	}
 
 	private sealed class UnsupportedInstruction : GDCInstruction
