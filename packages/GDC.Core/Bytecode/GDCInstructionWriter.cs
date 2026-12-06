@@ -37,6 +37,10 @@ public class GDCInstructionWriter
 				WriteEvent(writer, eventInstruction, stringTable);
 				break;
 
+			case GDCSwitchInstruction switchInstruction:
+				WriteSwitch(writer, switchInstruction, stringTable);
+				break;
+
 			default:
 				throw new NotSupportedException(
 					$"Instruction type '{instruction.GetType().Name}' is not supported.");
@@ -105,6 +109,19 @@ public class GDCInstructionWriter
 
 		writer.Write((byte)GDCOpcode.Event);
 		LEB128.WriteUnsigned(writer, eventIndex);
+	}
+
+	private static void WriteSwitch(
+		BinaryWriter writer,
+		GDCSwitchInstruction instruction,
+		GDCStringTable stringTable)
+	{
+		ulong dialogueIndex = stringTable.Add(
+			GDCStringTable.DIALOGUE_IDENTIFIER,
+			instruction.dialogue_identifier);
+
+		writer.Write((byte)GDCOpcode.Switch);
+		LEB128.WriteUnsigned(writer, dialogueIndex);
 	}
 
 	private void WriteChoice(
