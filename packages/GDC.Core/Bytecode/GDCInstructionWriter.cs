@@ -41,6 +41,10 @@ public class GDCInstructionWriter
 				WriteSwitch(writer, switchInstruction, stringTable);
 				break;
 
+			case GDCExtendsInstruction extendsInstruction:
+				WriteExtends(writer, extendsInstruction, stringTable);
+				break;
+
 			default:
 				throw new NotSupportedException(
 					$"Instruction type '{instruction.GetType().Name}' is not supported.");
@@ -122,6 +126,24 @@ public class GDCInstructionWriter
 
 		writer.Write((byte)GDCOpcode.Switch);
 		LEB128.WriteUnsigned(writer, dialogueIndex);
+	}
+
+	private static void WriteExtends(
+		BinaryWriter writer,
+		GDCExtendsInstruction instruction,
+		GDCStringTable stringTable)
+	{
+		writer.Write((byte)GDCOpcode.Extends);
+		LEB128.WriteUnsigned(writer, (ulong)instruction.parents.Count);
+
+		foreach (string parent in instruction.parents)
+		{
+			ulong parentIndex = stringTable.Add(
+				GDCStringTable.DIALOGUE_IDENTIFIER,
+				parent);
+
+			LEB128.WriteUnsigned(writer, parentIndex);
+		}
 	}
 
 	private void WriteChoice(
