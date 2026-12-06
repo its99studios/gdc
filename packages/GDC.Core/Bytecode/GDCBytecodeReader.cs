@@ -1,0 +1,87 @@
+namespace GDC.Core.Bytecode;
+
+public class GDCBytecodeReader
+{
+	public GDCBytecodeFile Read(Stream stream)
+	{
+		ArgumentNullException.ThrowIfNull(stream);
+
+		if (!stream.CanRead)
+			throw new ArgumentException("The source stream must be readable.", nameof(stream));
+
+		using BinaryReader reader = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+		GDCBytecodeHeader header = GDCBytecodeHeader.Read(reader);
+
+		if (header.payloadLength > int.MaxValue)
+			throw new InvalidDataException("The bytecode payload exceeds the supported size.");
+
+		byte[] payload = reader.ReadBytes((int)header.payloadLength);
+
+		if (payload.LongLength != header.payloadLength)
+			throw new EndOfStreamException("The bytecode payload is incomplete.");
+
+		if (stream.ReadByte() != -1)
+			throw new InvalidDataException("The bytecode file contains data after its declared payload.");
+
+		using MemoryStream payloadStream = new(payload, writable: false);
+		using BinaryReader payloadReader = new(payloadStream, System.Text.Encoding.UTF8, leaveOpen: true);
+
+		GDCBytecodeMetadata metadata = GDCBytecodeMetadata.Read(payloadReader);
+		GDCDialogueDirectory directory = GDCDialogueDirectory.Read(payloadReader, metadata.dialogueCount);
+		GDCStringTable stringTable = GDCStringTable.Read(payloadReader);
+
+		if (metadata.instructionDataLength > int.MaxValue)
+			throw new InvalidDataException("The instruction data exceeds the supported size.");
+
+		byte[] instructionData = payloadReader.ReadBytes((int)metadata.instructionDataLength);
+
+		if ((ulong)instructionData.Length != metadata.instructionDataLength)
+			throw new EndOfStreamException("The instruction data is incomplete.");
+
+		if (payloadStream.Position != payloadStream.Length)
+			throw new InvalidDataException("The bytecode payload contains unexpected trailing data.");
+
+		List<GDCBytecodeDialogue> dialogues = new(directory.count);
+		ulong expectedOffset = 0;
+
+		foreach (GDCDialogueDirectory.GDCDialogueDirectoryEntry entry in directory.entries)
+		{
+			if (entry.instructionOffset != expectedOffset)
+				throw new InvalidDataException("Dialogue instruction ranges must be contiguous and in declaration order.");
+
+			ulong endOffset;
+
+			try
+			{
+				endOffset = checked(entry.instructionOffset + entry.instructionLength);
+			}
+			catch (OverflowException exception)
+			{
+				throw new InvalidDataException("A dialogue instruction range exceeds the supported offset range.", exception);
+			}
+
+			if (endOffset > metadata.instructionDataLength)
+				throw new InvalidDataException("A dialogue instruction range extends beyond the instruction data.");
+
+			byte[] dialogueData = instructionData
+				.AsSpan((int)entry.instructionOffset, (int)entry.instructionLength)
+				.ToArray();
+
+			using MemoryStream dialogueStream = new(dialogueData, writable: false);
+			using BinaryReader dialogueReader = new(dialogueStream, System.Text.Encoding.UTF8, leaveOpen: true);
+
+			IReadOnlyList<GDCInstruction> instructions = new GDCInstructionReader().Read(
+				dialogueReader,
+				stringTable,
+				entry.instructionLength);
+
+			dialogues.Add(new GDCBytecodeDialogue(instructions));
+			expectedOffset = endOffset;
+		}
+
+		if (expectedOffset != metadata.instructionDataLength)
+			throw new InvalidDataException("The dialogue directory does not cover the complete instruction data section.");
+
+		return new GDCBytecodeFile(header.bytecodeVersion, dialogues);
+	}
+}
