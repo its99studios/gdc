@@ -235,10 +235,7 @@ public class GDCInstructionWriterTests
 		GDCInstructionWriter instructionWriter = new();
 		GDCStringTable stringTable = new();
 
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCEventInstruction("open_door"),
-			stringTable);
+		instructionWriter.Write(binaryWriter, new GDCEventInstruction("open_door"), stringTable);
 
 		Assert.Equal([(byte)GDCOpcode.Event, 0x00], stream.ToArray());
 		Assert.Equal(1, stringTable.count);
@@ -253,12 +250,44 @@ public class GDCInstructionWriterTests
 		GDCStringTable stringTable = new();
 		stringTable.Add(GDCStringTable.EVENT_NAME, "open_door");
 
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCEventInstruction("open_door"),
-			stringTable);
+		instructionWriter.Write(binaryWriter, new GDCEventInstruction("open_door"), stringTable);
 
 		Assert.Equal([(byte)GDCOpcode.Event, 0x00], stream.ToArray());
+		Assert.Equal(1, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_SwitchInstruction_WritesDialogueIdentifierIndex()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCSwitchInstruction("chapter_two"),
+			stringTable);
+
+		Assert.Equal([(byte)GDCOpcode.Switch, 0x00], stream.ToArray());
+		Assert.Equal(1, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_SwitchInstruction_ReusesExistingDialogueIdentifierIndex()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		stringTable.Add(GDCStringTable.DIALOGUE_IDENTIFIER, "chapter_two");
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCSwitchInstruction("chapter_two"),
+			stringTable);
+
+		Assert.Equal([(byte)GDCOpcode.Switch, 0x00], stream.ToArray());
 		Assert.Equal(1, stringTable.count);
 	}
 
