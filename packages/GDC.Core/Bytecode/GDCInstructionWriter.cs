@@ -33,6 +33,10 @@ public class GDCInstructionWriter
 				WriteChoice(writer, choice, stringTable);
 				break;
 
+			case GDCEventInstruction eventInstruction:
+				WriteEvent(writer, eventInstruction, stringTable);
+				break;
+
 			default:
 				throw new NotSupportedException(
 					$"Instruction type '{instruction.GetType().Name}' is not supported.");
@@ -76,6 +80,7 @@ public class GDCInstructionWriter
 		if (instruction.has_auto_advance)
 			writer.Write(instruction.auto_advance_seconds);
 	}
+
 	private static void WriteSetSpeaker(
 		BinaryWriter writer,
 		GDCSetSpeakerInstruction instruction,
@@ -87,6 +92,19 @@ public class GDCInstructionWriter
 
 		writer.Write((byte)GDCOpcode.SetSpeaker);
 		LEB128.WriteUnsigned(writer, speakerIndex);
+	}
+
+	private static void WriteEvent(
+		BinaryWriter writer,
+		GDCEventInstruction instruction,
+		GDCStringTable stringTable)
+	{
+		ulong eventIndex = stringTable.Add(
+			GDCStringTable.EVENT_NAME,
+			instruction.identifier);
+
+		writer.Write((byte)GDCOpcode.Event);
+		LEB128.WriteUnsigned(writer, eventIndex);
 	}
 
 	private void WriteChoice(
@@ -133,5 +151,4 @@ public class GDCInstructionWriter
 					$"Wait unit '{instruction.unit}' is not supported.");
 		}
 	}
-
 }
