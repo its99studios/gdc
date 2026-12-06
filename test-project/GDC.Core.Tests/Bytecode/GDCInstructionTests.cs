@@ -79,4 +79,44 @@ public class GDCInstructionTests
 
 		Assert.Empty(instruction.options);
 	}
+
+	[Fact]
+	public void SwitchInstruction_StoresDialogueIdentifier()
+	{
+		GDCSwitchInstruction instruction = new("ending");
+
+		Assert.Equal("ending", instruction.dialogue_identifier);
+	}
+
+	[Fact]
+	public void EndInstruction_CanBeCreated()
+	{
+		GDCEndInstruction instruction = new();
+
+		Assert.IsType<GDCEndInstruction>(instruction);
+	}
+
+	[Fact]
+	public void ExtendsInstruction_StoresMultipleParents()
+	{
+		GDCExtendsInstruction instruction = new(["BaseDialogue", "CombatDialogue"]);
+
+		Assert.Equal(["BaseDialogue", "CombatDialogue"], instruction.parents);
+	}
+
+	[Fact]
+	public void ExtendsInstruction_RejectsDuplicateParents()
+	{
+		Assert.Throws<ArgumentException>(() =>
+			new GDCExtendsInstruction(["BaseDialogue", "BaseDialogue"]));
+	}
+
+	[Theory]
+	[InlineData("")]
+	[InlineData(" ")]
+	public void ExtendsInstruction_RejectsEmptyParentIdentifiers(string parent)
+	{
+		Assert.Throws<ArgumentException>(() =>
+			new GDCExtendsInstruction([parent]));
+	}
 }
