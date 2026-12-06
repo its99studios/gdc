@@ -4,6 +4,9 @@ namespace GDC.Core.Bytecode;
 
 public class GDCStringTable
 {
+	public const byte DIALOGUE_TEXT = 0x00;
+	public const byte CHARACTER_NAME = 0x01;
+
 	private readonly List<byte[]> _stringData = [];
 	private readonly List<byte> _stringTypes = [];
 	private readonly Dictionary<(byte stringType, string value), ulong> _indices = new();
