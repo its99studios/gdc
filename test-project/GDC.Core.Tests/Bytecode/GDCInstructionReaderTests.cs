@@ -173,7 +173,7 @@ public class GDCInstructionReaderTests
 	[Fact]
 	public void Read_RejectsInstructionThatExceedsDialogueLength()
 	{
-		Assert.Throws<InvalidDataException>(() => Read([0x03, (byte)GDCWaitUnit.Seconds], []));
+		Assert.Throws<EndOfStreamException>(() => Read([0x03, (byte)GDCWaitUnit.Seconds], []));
 	}
 
 	private static void AssertInstruction(
