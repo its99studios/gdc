@@ -195,6 +195,61 @@ public class GDCInstructionWriterTests
 	}
 
 	[Fact]
+	public void Write_ChoiceInstruction_WritesOptionAndNestedInstructionCounts()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+		GDCChoiceInstruction instruction = new(
+		[
+			new GDCChoiceOption(
+				"Choose me",
+				[
+					new GDCSayInstruction("Selected"),
+					new GDCWaitInstruction(1.5f)
+				])
+		]);
+
+		instructionWriter.Write(binaryWriter, instruction, stringTable);
+
+		byte[] expected = [
+			(byte)GDCOpcode.Choice,
+			0x01,
+			0x00,
+			0x02,
+			(byte)GDCOpcode.Say,
+			0x01,
+			0x00,
+			(byte)GDCOpcode.Wait,
+			(byte)GDCWaitUnit.Seconds,
+			.. BitConverter.GetBytes(1.5f)
+		];
+
+		Assert.Equal(expected, stream.ToArray());
+		Assert.Equal(2, stringTable.count);
+	}
+
+	[Fact]
+	public void Write_ChoiceInstructionWithNoOptions_WritesZeroOptionCount()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCChoiceInstruction(),
+			stringTable);
+
+		Assert.Equal(
+			[(byte)GDCOpcode.Choice, 0x00],
+			stream.ToArray());
+		Assert.Equal(0, stringTable.count);
+	}
+
+	[Fact]
 	public void Write_UnsupportedInstruction_ThrowsNotSupportedExceptionWithoutWriting()
 	{
 		using MemoryStream stream = new();
