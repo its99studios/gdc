@@ -77,4 +77,56 @@ public class GDCStringTableTests
 
 		Assert.Throws<ArgumentNullException>(() => stringTable.Add(0x00, null!));
 	}
+
+	[Fact]
+	public void Read_RestoresStringValuesTypesAndIndices()
+	{
+		byte[] data = [0x02, 0x00, 0x01, 0x41, 0x01, 0x02, 0xC3, 0xA9];
+		using MemoryStream stream = new(data);
+		using BinaryReader reader = new(stream);
+
+		GDCStringTable stringTable = GDCStringTable.Read(reader);
+
+		Assert.Equal(2, stringTable.count);
+		Assert.Equal("A", stringTable.Get(0));
+		Assert.Equal(GDCStringTable.DIALOGUE_TEXT, stringTable.GetType(0));
+		Assert.Equal("é", stringTable.Get(1));
+		Assert.Equal(GDCStringTable.CHARACTER_NAME, stringTable.GetType(1));
+	}
+
+	[Fact]
+	public void Read_RejectsUnknownStringType()
+	{
+		using MemoryStream stream = new([0x01, 0x05, 0x00]);
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<InvalidDataException>(() => GDCStringTable.Read(reader));
+	}
+
+	[Fact]
+	public void Read_RejectsDuplicateEntries()
+	{
+		using MemoryStream stream = new([0x02, 0x00, 0x01, 0x41, 0x00, 0x01, 0x41]);
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<InvalidDataException>(() => GDCStringTable.Read(reader));
+	}
+
+	[Fact]
+	public void Read_RejectsIncompleteStringData()
+	{
+		using MemoryStream stream = new([0x01, 0x00, 0x02, 0x41]);
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<EndOfStreamException>(() => GDCStringTable.Read(reader));
+	}
+
+	[Fact]
+	public void Read_RejectsInvalidUtf8()
+	{
+		using MemoryStream stream = new([0x01, 0x00, 0x01, 0xFF]);
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<InvalidDataException>(() => GDCStringTable.Read(reader));
+	}
 }
