@@ -6,6 +6,7 @@ public class GDCStringTable
 {
 	public const byte DIALOGUE_TEXT = 0x00;
 	public const byte CHARACTER_NAME = 0x01;
+	public const byte EVENT_NAME = 0x02;
 
 	private readonly List<byte[]> _stringData = [];
 	private readonly List<byte> _stringTypes = [];
