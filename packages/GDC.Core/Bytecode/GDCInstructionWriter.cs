@@ -29,6 +29,10 @@ public class GDCInstructionWriter
 				WriteWait(writer, wait);
 				break;
 
+			case GDCChoiceInstruction choice:
+				WriteChoice(writer, choice, stringTable);
+				break;
+
 			default:
 				throw new NotSupportedException(
 					$"Instruction type '{instruction.GetType().Name}' is not supported.");
@@ -83,6 +87,28 @@ public class GDCInstructionWriter
 
 		writer.Write((byte)GDCOpcode.SetSpeaker);
 		LEB128.WriteUnsigned(writer, speakerIndex);
+	}
+
+	private static void WriteChoice(
+		BinaryWriter writer,
+		GDCChoiceInstruction instruction,
+		GDCStringTable stringTable)
+	{
+		writer.Write((byte)GDCOpcode.Choice);
+		LEB128.WriteUnsigned(writer, (ulong)instruction.options.Count);
+
+		foreach (GDCChoiceOption option in instruction.options)
+		{
+			ulong textIndex = stringTable.Add(
+				GDCStringTable.DIALOGUE_TEXT,
+				option.text);
+
+			LEB128.WriteUnsigned(writer, textIndex);
+			LEB128.WriteUnsigned(writer, (ulong)option.instructions.Count);
+
+			foreach (GDCInstruction nestedInstruction in option.instructions)
+				Write(writer, nestedInstruction, stringTable);
+		}
 	}
 
 	private static void WriteWait(
