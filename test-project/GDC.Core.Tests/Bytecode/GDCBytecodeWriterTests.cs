@@ -74,7 +74,7 @@ public class GDCBytecodeWriterTests
 	{
 		using MemoryStream stream = new();
 		GDCBytecodeDialogue first = new([new GDCEndInstruction()]);
-		GDCBytecodeDialogue second = new([new GDCEndInstruction(), new GDCEndInstruction()]);
+		GDCBytecodeDialogue second = new([new GDCSayInstruction("Second"), new GDCEndInstruction()]);
 
 		new GDCBytecodeWriter().Write(stream, [first, second], 1);
 
@@ -84,7 +84,7 @@ public class GDCBytecodeWriterTests
 		GDCDialogueDirectory directory = GDCDialogueDirectory.Read(reader, metadata.dialogueCount);
 
 		Assert.Equal(2UL, metadata.dialogueCount);
-		Assert.Equal(3UL, metadata.instructionDataLength);
+		Assert.Equal(5UL, metadata.instructionDataLength);
 		Assert.Collection(
 			directory.entries,
 			entry =>
@@ -97,8 +97,44 @@ public class GDCBytecodeWriterTests
 			{
 				Assert.Equal(1UL, entry.dialogueId);
 				Assert.Equal(1UL, entry.instructionOffset);
-				Assert.Equal(2UL, entry.instructionLength);
+				Assert.Equal(4UL, entry.instructionLength);
 			});
+	}
+
+
+	[Fact]
+	public void Write_DialogueWithoutEnd_ThrowsArgumentException()
+	{
+		using MemoryStream stream = new();
+		GDCBytecodeDialogue dialogue = new([new GDCSayInstruction("Hello")]);
+
+		Assert.Throws<ArgumentException>(() =>
+			new GDCBytecodeWriter().Write(stream, [dialogue], 1));
+	}
+
+	[Fact]
+	public void Write_EmptyDialogue_ThrowsArgumentException()
+	{
+		using MemoryStream stream = new();
+		GDCBytecodeDialogue dialogue = new([]);
+
+		Assert.Throws<ArgumentException>(() =>
+			new GDCBytecodeWriter().Write(stream, [dialogue], 1));
+	}
+
+	[Fact]
+	public void Write_EndBeforeLastInstruction_ThrowsArgumentException()
+	{
+		using MemoryStream stream = new();
+		GDCBytecodeDialogue dialogue = new(
+		[
+			new GDCEndInstruction(),
+			new GDCSayInstruction("After end"),
+			new GDCEndInstruction()
+		]);
+
+		Assert.Throws<ArgumentException>(() =>
+			new GDCBytecodeWriter().Write(stream, [dialogue], 1));
 	}
 
 	[Fact]
