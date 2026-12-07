@@ -276,7 +276,11 @@ public class GDCBytecodeReaderTests
 	{
 		MemoryStream stream = new();
 		using (BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
-			new GDCBytecodeHeader(bytecodeVersion, payloadLength).Write(writer);
+		{
+			writer.Write(System.Text.Encoding.ASCII.GetBytes(GDCBytecodeHeader.MAGIC_SIGNATURE));
+			writer.Write(bytecodeVersion);
+			writer.Write(payloadLength);
+		}
 		stream.Position = 0;
 		return stream;
 	}
