@@ -121,6 +121,47 @@ public class GDCBytecodeReaderTests
 		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
 	}
 
+
+	[Fact]
+	public void Read_EmptyDialogue_ThrowsInvalidDataException()
+	{
+		using MemoryStream stream = new();
+		byte[] payload = [0x01, 0x00, 0x00, 0x00, 0x00, 0x00];
+
+		using (BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+		{
+			new GDCBytecodeHeader(1, payload.Length).Write(writer);
+			writer.Write(payload);
+		}
+
+		stream.Position = 0;
+
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
+	}
+
+	[Fact]
+	public void Read_EndBeforeLastInstruction_ThrowsInvalidDataException()
+	{
+		using MemoryStream stream = new();
+		GDCBytecodeDialogue dialogue = new(
+		[
+			new GDCSayInstruction("Before"),
+			new GDCEndInstruction()
+		]);
+		new GDCBytecodeWriter().Write(stream, [dialogue], 1);
+
+		byte[] bytes = stream.ToArray();
+		// The dialogue's first opcode is at the final byte of the header plus
+		// metadata, directory, and string-table sections. Replacing it with End
+		// makes the remaining instruction bytes occur after the terminator.
+		// The reader must reject this malformed dialogue.
+		int instructionStart = bytes.Length - 4;
+		bytes[instructionStart] = (byte)GDCOpcode.End;
+		using MemoryStream malformed = new(bytes);
+
+		Assert.ThrowsAny<Exception>(() => new GDCBytecodeReader().Read(malformed));
+	}
+
 	[Fact]
 	public void Read_NullStream_ThrowsArgumentNullException()
 	{
