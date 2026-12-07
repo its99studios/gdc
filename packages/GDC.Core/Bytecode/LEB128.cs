@@ -31,7 +31,12 @@ public static class LEB128
 			value |= (ulong)(currentByte & 0x7F) << (i * 7);
 
 			if ((currentByte & 0x80) == 0)
+			{
+				if (i > 0 && (currentByte & 0x7F) == 0)
+					throw new InvalidDataException("The LEB128 value uses a non-canonical encoding.");
+
 				return value;
+			}
 		}
 
 		throw new InvalidDataException("The LEB128 value is too long.");
