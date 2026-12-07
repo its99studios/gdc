@@ -159,7 +159,7 @@ public class GDCBytecodeReaderTests
 		bytes[instructionStart] = (byte)GDCOpcode.End;
 		using MemoryStream malformed = new(bytes);
 
-		Assert.ThrowsAny<Exception>(() => new GDCBytecodeReader().Read(malformed));
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(malformed));
 	}
 
 	[Fact]
