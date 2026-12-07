@@ -112,6 +112,20 @@ public class GDCBytecodeWriterTests
 	}
 
 	[Fact]
+	public void Write_EndInsideChoiceOption_ThrowsArgumentException()
+	{
+		using MemoryStream stream = new();
+		GDCChoiceInstruction choice = new(
+		[
+			new GDCChoiceOption("Invalid option", [new GDCEndInstruction()])
+		]);
+		GDCBytecodeDialogue dialogue = new([choice, new GDCEndInstruction()]);
+
+		Assert.Throws<ArgumentException>(() =>
+			new GDCBytecodeWriter().Write(stream, [dialogue], GDCBytecodeVersion.CURRENT));
+	}
+
+	[Fact]
 	public void Write_DialogueWithoutEnd_ThrowsArgumentException()
 	{
 		using MemoryStream stream = new();
