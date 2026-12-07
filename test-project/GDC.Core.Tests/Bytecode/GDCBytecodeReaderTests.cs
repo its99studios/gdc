@@ -259,6 +259,29 @@ public class GDCBytecodeReaderTests
 	}
 
 	[Fact]
+	public void Read_RejectsNegativeHeaderVersion()
+	{
+		using MemoryStream stream = CreateFileWithHeader(-1, 0);
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
+	}
+
+	[Fact]
+	public void Read_RejectsPayloadLengthBeyondSupportedSize()
+	{
+		using MemoryStream stream = CreateFileWithHeader(GDCBytecodeVersion.CURRENT, (long)int.MaxValue + 1);
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
+	}
+
+	private static MemoryStream CreateFileWithHeader(int bytecodeVersion, long payloadLength)
+	{
+		MemoryStream stream = new();
+		using (BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+			new GDCBytecodeHeader(bytecodeVersion, payloadLength).Write(writer);
+		stream.Position = 0;
+		return stream;
+	}
+
+	[Fact]
 	public void Read_EmptyDialogue_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new();
