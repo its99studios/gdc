@@ -6,6 +6,7 @@ public class GDCBytecodeWriter
 	{
 		ArgumentNullException.ThrowIfNull(stream);
 		ArgumentNullException.ThrowIfNull(dialogues);
+		GDCBytecodeCompatibility.Validate(bytecodeVersion);
 
 		if (!stream.CanWrite)
 			throw new ArgumentException("The destination stream must be writable.", nameof(stream));
