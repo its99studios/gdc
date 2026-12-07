@@ -2,6 +2,13 @@ namespace GDC.Core.Bytecode;
 
 public class GDCBytecodeReader
 {
+	private readonly GDCBytecodeCompatibility? _compatibility;
+
+	public GDCBytecodeReader(GDCBytecodeCompatibility? compatibility = null)
+	{
+		_compatibility = compatibility;
+	}
+
 	public GDCBytecodeFile Read(Stream stream)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
@@ -11,6 +18,7 @@ public class GDCBytecodeReader
 
 		using BinaryReader reader = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
 		GDCBytecodeHeader header = GDCBytecodeHeader.Read(reader);
+		_compatibility?.Validate(header.bytecodeVersion);
 
 		if (header.payloadLength > int.MaxValue)
 			throw new InvalidDataException("The bytecode payload exceeds the supported size.");
