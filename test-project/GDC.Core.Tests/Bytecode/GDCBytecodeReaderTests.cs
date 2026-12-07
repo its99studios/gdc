@@ -213,6 +213,52 @@ public class GDCBytecodeReaderTests
 
 
 	[Fact]
+	public void Read_OverlappingDialogueRanges_ThrowsInvalidDataException()
+	{
+		byte[] bytes = CreateTwoDialogueFile();
+		// Header (16), metadata (2), first directory entry (3), then the
+		// second entry's ID. Its offset is the next byte.
+		bytes[22] = 0x00;
+		using MemoryStream stream = new(bytes);
+
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
+	}
+
+	[Fact]
+	public void Read_GappedDialogueRanges_ThrowsInvalidDataException()
+	{
+		byte[] bytes = CreateTwoDialogueFile();
+		bytes[22] = 0x02;
+		using MemoryStream stream = new(bytes);
+
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
+	}
+
+	[Fact]
+	public void Read_DialogueRangeBeyondInstructionData_ThrowsInvalidDataException()
+	{
+		byte[] bytes = CreateTwoDialogueFile();
+		// The second dialogue begins at offset 1; increase its length from 1 to 2.
+		bytes[23] = 0x02;
+		using MemoryStream stream = new(bytes);
+
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
+	}
+
+	private static byte[] CreateTwoDialogueFile()
+	{
+		using MemoryStream stream = new();
+		new GDCBytecodeWriter().Write(
+			stream,
+			[
+				new GDCBytecodeDialogue([new GDCEndInstruction()]),
+				new GDCBytecodeDialogue([new GDCEndInstruction()])
+			],
+			GDCBytecodeVersion.CURRENT);
+		return stream.ToArray();
+	}
+
+	[Fact]
 	public void Read_EmptyDialogue_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new();
