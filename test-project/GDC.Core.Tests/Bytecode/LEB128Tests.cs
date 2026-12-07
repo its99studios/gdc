@@ -73,4 +73,28 @@ public class LEB128Tests
 
 		Assert.Throws<InvalidDataException>(() => LEB128.ReadUnsigned(reader));
 	}
+	[Theory]
+	[InlineData(new byte[] { 0x80, 0x00 })]
+	[InlineData(new byte[] { 0x81, 0x00 })]
+	[InlineData(new byte[] { 0xFF, 0x00 })]
+	public void ReadUnsigned_WhenEncodingIsNonCanonical_ThrowsInvalidDataException(byte[] bytes)
+	{
+		using MemoryStream stream = new(bytes);
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<InvalidDataException>(() => LEB128.ReadUnsigned(reader));
+	}
+
+	[Theory]
+	[InlineData(new byte[] { 0x80 })]
+	[InlineData(new byte[] { 0x80, 0x80 })]
+	[InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF })]
+	public void ReadUnsigned_WhenAnyContinuationSequenceIsTruncated_ThrowsEndOfStreamException(byte[] bytes)
+	{
+		using MemoryStream stream = new(bytes);
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<EndOfStreamException>(() => LEB128.ReadUnsigned(reader));
+	}
+
 }
