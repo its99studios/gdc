@@ -75,6 +75,15 @@ public class GDCBytecodeReader
 				stringTable,
 				entry.instructionLength);
 
+			if (instructions.Count == 0 || instructions[^1] is not GDCEndInstruction)
+				throw new InvalidDataException("Every dialogue must end with an End instruction.");
+
+			if (instructions.Take(instructions.Count - 1)
+				.Any(instruction => instruction is GDCEndInstruction))
+			{
+				throw new InvalidDataException("An End instruction cannot appear before the end of a dialogue.");
+			}
+
 			dialogues.Add(new GDCBytecodeDialogue(instructions));
 			expectedOffset = endOffset;
 		}
