@@ -122,6 +122,34 @@ public class GDCStringTableTests
 	}
 
 	[Fact]
+	public void Read_RejectsStringCountBeyondSupportedSize()
+	{
+		using MemoryStream stream = new([0xFF, 0xFF, 0xFF, 0xFF, 0x0F]);
+		using BinaryReader reader = new(stream);
+		Assert.Throws<InvalidDataException>(() => GDCStringTable.Read(reader));
+	}
+
+	[Fact]
+	public void Read_RejectsStringLengthBeyondSupportedSize()
+	{
+		using MemoryStream stream = new([0x01, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F]);
+		using BinaryReader reader = new(stream);
+		Assert.Throws<InvalidDataException>(() => GDCStringTable.Read(reader));
+	}
+
+	[Fact]
+	public void Read_WhenReaderIsNull_ThrowsArgumentNullException()
+	{
+		Assert.Throws<ArgumentNullException>(() => GDCStringTable.Read(null!));
+	}
+
+	[Fact]
+	public void Write_WhenWriterIsNull_ThrowsArgumentNullException()
+	{
+		Assert.Throws<ArgumentNullException>(() => new GDCStringTable().Write(null!));
+	}
+
+	[Fact]
 	public void Read_RejectsInvalidUtf8()
 	{
 		using MemoryStream stream = new([0x01, 0x00, 0x01, 0xFF]);
