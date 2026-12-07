@@ -92,6 +92,96 @@ public class GDCBytecodeReaderTests
 	}
 
 	[Fact]
+	public void Read_AllInstructionTypes_ReconstructsCompleteDialogue()
+	{
+		using MemoryStream stream = new();
+		GDCBytecodeDialogue dialogue = new(
+		[
+			new GDCExtendsInstruction(["BaseDialogue", "SharedDialogue"]),
+			new GDCSetSpeakerInstruction("Alex"),
+			new GDCSayInstruction("Hello")
+			{
+				speaker_override = "Morgan",
+				has_auto_advance = true,
+				auto_advance_seconds = 2.5f
+			},
+			new GDCWaitInstruction(1.25f),
+			new GDCWaitInstruction(45u),
+			new GDCChoiceInstruction(
+			[
+				new GDCChoiceOption(
+					"Continue",
+					[new GDCSetSpeakerInstruction("Alex"), new GDCSayInstruction("Nested dialogue")]),
+				new GDCChoiceOption("Leave", [new GDCEventInstruction("LeaveEvent")])
+			]),
+			new GDCEventInstruction("OpenDoor"),
+			new GDCSwitchInstruction("NextDialogue"),
+			new GDCEndInstruction()
+		]);
+
+		new GDCBytecodeWriter().Write(stream, [dialogue], GDCBytecodeVersion.CURRENT);
+		stream.Position = 0;
+
+		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
+
+		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
+		GDCBytecodeDialogue result = Assert.Single(file.dialogues);
+		Assert.Collection(
+			result.instructions,
+			instruction => Assert.Equal(
+				new[] { "BaseDialogue", "SharedDialogue" },
+				Assert.IsType<GDCExtendsInstruction>(instruction).parents),
+			instruction => Assert.Equal(
+				"Alex",
+				Assert.IsType<GDCSetSpeakerInstruction>(instruction).speaker),
+			instruction =>
+			{
+				GDCSayInstruction say = Assert.IsType<GDCSayInstruction>(instruction);
+				Assert.Equal("Hello", say.text);
+				Assert.Equal("Morgan", say.speaker_override);
+				Assert.True(say.has_auto_advance);
+				Assert.Equal(2.5f, say.auto_advance_seconds);
+			},
+			instruction =>
+			{
+				GDCWaitInstruction wait = Assert.IsType<GDCWaitInstruction>(instruction);
+				Assert.Equal(GDCWaitUnit.Seconds, wait.unit);
+				Assert.Equal(1.25f, wait.seconds);
+			},
+			instruction =>
+			{
+				GDCWaitInstruction wait = Assert.IsType<GDCWaitInstruction>(instruction);
+				Assert.Equal(GDCWaitUnit.Frames, wait.unit);
+				Assert.Equal(45u, wait.frames);
+			},
+			instruction =>
+			{
+				GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(instruction);
+				Assert.Equal(2, choice.options.Count);
+				Assert.Equal("Continue", choice.options[0].text);
+				Assert.Collection(
+					choice.options[0].instructions,
+					nested => Assert.Equal(
+						"Alex",
+						Assert.IsType<GDCSetSpeakerInstruction>(nested).speaker),
+					nested => Assert.Equal(
+						"Nested dialogue",
+						Assert.IsType<GDCSayInstruction>(nested).text));
+				Assert.Equal("Leave", choice.options[1].text);
+				Assert.Equal(
+					"LeaveEvent",
+					Assert.IsType<GDCEventInstruction>(Assert.Single(choice.options[1].instructions)).identifier);
+			},
+			instruction => Assert.Equal(
+				"OpenDoor",
+				Assert.IsType<GDCEventInstruction>(instruction).identifier),
+			instruction => Assert.Equal(
+				"NextDialogue",
+				Assert.IsType<GDCSwitchInstruction>(instruction).dialogue_identifier),
+			instruction => Assert.IsType<GDCEndInstruction>(instruction));
+	}
+
+	[Fact]
 	public void Read_InvalidSignature_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new(new byte[19]);
