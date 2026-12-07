@@ -176,6 +176,89 @@ public class GDCInstructionReaderTests
 		Assert.Throws<EndOfStreamException>(() => Read([0x03, (byte)GDCWaitUnit.Seconds], []));
 	}
 
+	[Fact]
+	public void Read_RejectsNegativeSayAutoAdvanceDuration()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x01, 0x00, 0x01, .. BitConverter.GetBytes(-1.0f)],
+			[(GDCStringTable.DIALOGUE_TEXT, "Hello")]));
+	}
+
+	[Fact]
+	public void Read_RejectsNonFiniteSayAutoAdvanceDuration()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x01, 0x00, 0x01, .. BitConverter.GetBytes(float.NaN)],
+			[(GDCStringTable.DIALOGUE_TEXT, "Hello")]));
+	}
+
+	[Fact]
+	public void Read_RejectsNegativeWaitDuration()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x03, (byte)GDCWaitUnit.Seconds, .. BitConverter.GetBytes(-0.5f)], []));
+	}
+
+	[Fact]
+	public void Read_RejectsNonFiniteWaitDuration()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x03, (byte)GDCWaitUnit.Seconds, .. BitConverter.GetBytes(float.PositiveInfinity)], []));
+	}
+
+	[Fact]
+	public void Read_RejectsChoiceOptionCountBeyondSupportedSize()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x04, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01], []));
+	}
+
+	[Fact]
+	public void Read_RejectsChoiceInstructionCountBeyondSupportedSize()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x04, 0x01, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01],
+			[(GDCStringTable.DIALOGUE_TEXT, "Option")]));
+	}
+
+	[Fact]
+	public void Read_RejectsExtendsParentCountBeyondSupportedSize()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x07, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01], []));
+	}
+
+	[Fact]
+	public void Read_RejectsInvalidExtendsParentIdentifier()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x07, 0x01, 0x00],
+			[(GDCStringTable.DIALOGUE_IDENTIFIER, " ")]));
+	}
+
+	[Fact]
+	public void Read_RejectsNestedEndInsideChoice()
+	{
+		Assert.Throws<InvalidDataException>(() => Read(
+			[0x04, 0x01, 0x00, 0x01, 0x04, 0x01, 0x01, 0x01, 0x00],
+			[(GDCStringTable.DIALOGUE_TEXT, "Outer"), (GDCStringTable.DIALOGUE_TEXT, "Inner")]));
+	}
+
+	[Fact]
+	public void Read_WhenReaderIsNull_ThrowsArgumentNullException()
+	{
+		GDCStringTable stringTable = new();
+		Assert.Throws<ArgumentNullException>(() => new GDCInstructionReader().Read(null!, stringTable, 0));
+	}
+
+	[Fact]
+	public void Read_WhenStringTableIsNull_ThrowsArgumentNullException()
+	{
+		using MemoryStream stream = new();
+		using BinaryReader reader = new(stream);
+		Assert.Throws<ArgumentNullException>(() => new GDCInstructionReader().Read(reader, null!, 0));
+	}
+
 	private static void AssertInstruction(
 		byte[] instructionData,
 		(byte stringType, string value)[] strings,
