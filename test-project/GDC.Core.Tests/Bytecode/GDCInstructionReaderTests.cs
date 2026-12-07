@@ -165,6 +165,13 @@ public class GDCInstructionReaderTests
 	}
 
 	[Fact]
+	public void Read_RejectsInstructionThatCrossesDeclaredDialogueBoundary()
+	{
+		byte[] data = [0x03, (byte)GDCWaitUnit.Seconds, .. BitConverter.GetBytes(1.0f)];
+		Assert.Throws<InvalidDataException>(() => Read(data, [], 2));
+	}
+
+	[Fact]
 	public void Read_RejectsIncompleteInstructionData()
 	{
 		Assert.Throws<EndOfStreamException>(() => Read([0x00], [], 2));
