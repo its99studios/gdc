@@ -6,61 +6,46 @@ namespace GDC.Core.Tests.Bytecode;
 public class GDCBytecodeCompatibilityTests
 {
 	[Fact]
-	public void IsSupported_ReturnsTrueForDeclaredVersions()
+	public void IsSupported_ReturnsTrueForCurrentVersion()
 	{
-		GDCBytecodeCompatibility compatibility = new([GDCBytecodeVersion.V1, 2]);
-
-		Assert.True(compatibility.IsSupported(GDCBytecodeVersion.V1));
-		Assert.True(compatibility.IsSupported(2));
+		Assert.True(GDCBytecodeCompatibility.IsSupported(GDCBytecodeVersion.CURRENT));
 	}
 
 	[Fact]
-	public void IsSupported_ReturnsFalseForUndeclaredVersions()
+	public void IsSupported_ReturnsFalseForOtherVersions()
 	{
-		GDCBytecodeCompatibility compatibility = new([GDCBytecodeVersion.V1]);
-
-		Assert.False(compatibility.IsSupported(2));
-		Assert.False(compatibility.IsSupported(-1));
+		Assert.False(GDCBytecodeCompatibility.IsSupported(GDCBytecodeVersion.CURRENT + 1));
+		Assert.False(GDCBytecodeCompatibility.IsSupported(GDCBytecodeVersion.CURRENT - 1));
+		Assert.False(GDCBytecodeCompatibility.IsSupported(-1));
 	}
 
 	[Fact]
 	public void Validate_UnsupportedVersion_ThrowsInvalidDataException()
 	{
-		GDCBytecodeCompatibility compatibility = new([GDCBytecodeVersion.V1]);
-
-		Assert.Throws<InvalidDataException>(() => compatibility.Validate(2));
-	}
-
-	[Fact]
-	public void Constructor_NegativeSupportedVersion_ThrowsArgumentOutOfRangeException()
-	{
-		Assert.Throws<ArgumentOutOfRangeException>(
-			() => new GDCBytecodeCompatibility([GDCBytecodeVersion.V1, -1]));
+		Assert.Throws<InvalidDataException>(
+			() => GDCBytecodeCompatibility.Validate(GDCBytecodeVersion.CURRENT + 1));
 	}
 
 	[Fact]
 	public void Reader_RejectsUnsupportedBytecodeVersion()
 	{
 		using MemoryStream stream = new();
-		new GDCBytecodeWriter().Write(stream, [], 2);
+		new GDCBytecodeWriter().Write(stream, [], GDCBytecodeVersion.CURRENT + 1);
 		stream.Position = 0;
 
-		GDCBytecodeReader reader = new(
-			new GDCBytecodeCompatibility([GDCBytecodeVersion.V1]));
+		GDCBytecodeReader reader = new();
 
 		Assert.Throws<InvalidDataException>(() => reader.Read(stream));
 	}
 
 	[Fact]
-	public void Reader_AcceptsSupportedBytecodeVersion()
+	public void Reader_AcceptsCurrentBytecodeVersion()
 	{
 		using MemoryStream stream = new();
 		new GDCBytecodeWriter().Write(stream, [], GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
 
-		GDCBytecodeReader reader = new(
-			new GDCBytecodeCompatibility([GDCBytecodeVersion.V1]));
-
+		GDCBytecodeReader reader = new();
 		GDCBytecodeFile file = reader.Read(stream);
 
 		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
