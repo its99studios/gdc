@@ -15,6 +15,9 @@ public class GDCBytecodeWriter
 		if (dialogueList.Any(dialogue => dialogue is null))
 			throw new ArgumentException("Dialogues cannot contain null entries.", nameof(dialogues));
 
+		foreach (GDCBytecodeDialogue dialogue in dialogueList)
+			ValidateDialogueTerminator(dialogue);
+
 		GDCStringTable stringTable = new();
 		GDCInstructionWriter instructionWriter = new();
 		List<byte[]> instructionData = [];
@@ -58,5 +61,24 @@ public class GDCBytecodeWriter
 		GDCBytecodeHeader header = new(bytecodeVersion, payload.LongLength);
 		header.Write(writer);
 		writer.Write(payload);
+	}
+
+	private static void ValidateDialogueTerminator(GDCBytecodeDialogue dialogue)
+	{
+		if (dialogue.instructions.Count == 0 ||
+			dialogue.instructions[^1] is not GDCEndInstruction)
+		{
+			throw new ArgumentException(
+				"Every dialogue must end with exactly one End instruction.",
+				nameof(dialogue));
+		}
+
+		if (dialogue.instructions.Take(dialogue.instructions.Count - 1)
+			.Any(instruction => instruction is GDCEndInstruction))
+		{
+			throw new ArgumentException(
+				"An End instruction cannot appear before the end of a dialogue.",
+				nameof(dialogue));
+		}
 	}
 }
