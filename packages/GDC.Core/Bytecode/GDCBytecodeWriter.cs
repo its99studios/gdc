@@ -81,5 +81,37 @@ public class GDCBytecodeWriter
 				"An End instruction cannot appear before the end of a dialogue.",
 				nameof(dialogue));
 		}
+
+		foreach (GDCInstruction instruction in dialogue.instructions)
+			ValidateNestedInstructions(instruction);
+	}
+
+	private static void ValidateNestedInstructions(GDCInstruction instruction)
+	{
+		if (instruction is not GDCChoiceInstruction choice)
+			return;
+
+		if (choice.options is null)
+			throw new ArgumentException("Choice options cannot be null.", nameof(instruction));
+
+		foreach (GDCChoiceOption option in choice.options)
+		{
+			if (option is null)
+				throw new ArgumentException("Choice options cannot contain null entries.", nameof(instruction));
+
+			if (option.instructions is null)
+				throw new ArgumentException("Choice option instructions cannot be null.", nameof(instruction));
+
+			foreach (GDCInstruction nestedInstruction in option.instructions)
+			{
+				if (nestedInstruction is null)
+					throw new ArgumentException("Choice option instructions cannot contain null entries.", nameof(instruction));
+
+				if (nestedInstruction is GDCEndInstruction)
+					throw new ArgumentException("End instructions are not allowed inside Choice options.", nameof(instruction));
+
+				ValidateNestedInstructions(nestedInstruction);
+			}
+		}
 	}
 }
