@@ -9,12 +9,12 @@ public class GDCBytecodeReaderTests
 	public void Read_EmptyFile_ReturnsFileWithNoDialogues()
 	{
 		using MemoryStream stream = new();
-		new GDCBytecodeWriter().Write(stream, [], 3);
+		new GDCBytecodeWriter().Write(stream, [], GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
 
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
 
-		Assert.Equal(3, file.bytecodeVersion);
+		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
 		Assert.Empty(file.dialogues);
 		Assert.True(stream.CanRead);
 	}
@@ -28,12 +28,12 @@ public class GDCBytecodeReaderTests
 			new GDCSayInstruction("Hello"),
 			new GDCEndInstruction()
 		]);
-		new GDCBytecodeWriter().Write(stream, [dialogue], 7);
+		new GDCBytecodeWriter().Write(stream, [dialogue], GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
 
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
 
-		Assert.Equal(7, file.bytecodeVersion);
+		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
 		GDCBytecodeDialogue result = Assert.Single(file.dialogues);
 		Assert.Collection(
 			result.instructions,
