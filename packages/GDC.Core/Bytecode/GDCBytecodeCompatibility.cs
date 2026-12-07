@@ -1,40 +1,21 @@
 namespace GDC.Core.Bytecode;
 
 /// <summary>
-/// Defines the bytecode formats a runtime is able to read.
+/// Defines which bytecode format the current GDC language version supports.
 /// </summary>
-public sealed class GDCBytecodeCompatibility
+public static class GDCBytecodeCompatibility
 {
-	private readonly HashSet<int> _supportedBytecodeVersions;
-
-	public IReadOnlySet<int> supportedBytecodeVersions => _supportedBytecodeVersions;
-
-	public GDCBytecodeCompatibility(IEnumerable<int> supportedBytecodeVersions)
+	public static bool IsSupported(int bytecodeVersion)
 	{
-		ArgumentNullException.ThrowIfNull(supportedBytecodeVersions);
-
-		int[] versions = supportedBytecodeVersions.ToArray();
-
-		if (versions.Any(version => version < 0))
-			throw new ArgumentOutOfRangeException(
-				nameof(supportedBytecodeVersions),
-				"Supported bytecode versions cannot be negative.");
-
-		_supportedBytecodeVersions = versions.ToHashSet();
+		return bytecodeVersion == GDCBytecodeVersion.CURRENT;
 	}
 
-	public bool IsSupported(int bytecodeVersion)
-	{
-		return bytecodeVersion >= 0
-			&& _supportedBytecodeVersions.Contains(bytecodeVersion);
-	}
-
-	public void Validate(int bytecodeVersion)
+	public static void Validate(int bytecodeVersion)
 	{
 		if (!IsSupported(bytecodeVersion))
 		{
 			throw new InvalidDataException(
-				$"Bytecode version {bytecodeVersion} is not supported by this runtime.");
+				$"Bytecode version {bytecodeVersion} is not supported. The current supported version is {GDCBytecodeVersion.CURRENT}.");
 		}
 	}
 }
