@@ -38,7 +38,7 @@ public class GDCBytecodeWriterTests
 			new GDCEndInstruction()
 		]);
 
-		new GDCBytecodeWriter().Write(stream, [dialogue], 2);
+		new GDCBytecodeWriter().Write(stream, [dialogue], GDCBytecodeVersion.CURRENT);
 
 		stream.Position = 0;
 		using BinaryReader reader = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -47,7 +47,7 @@ public class GDCBytecodeWriterTests
 		GDCBytecodeMetadata metadata = GDCBytecodeMetadata.Read(reader);
 		GDCDialogueDirectory directory = GDCDialogueDirectory.Read(reader, metadata.dialogueCount);
 
-		Assert.Equal(2, header.bytecodeVersion);
+		Assert.Equal(GDCBytecodeVersion.CURRENT, header.bytecodeVersion);
 		Assert.Equal(stream.Length - 16, header.payloadLength);
 		Assert.Equal(1UL, metadata.dialogueCount);
 		Assert.Equal(4UL, metadata.instructionDataLength);
@@ -101,6 +101,15 @@ public class GDCBytecodeWriterTests
 			});
 	}
 
+
+	[Fact]
+	public void Write_UnsupportedBytecodeVersion_ThrowsInvalidDataException()
+	{
+		using MemoryStream stream = new();
+
+		Assert.Throws<InvalidDataException>(() =>
+			new GDCBytecodeWriter().Write(stream, [], GDCBytecodeVersion.CURRENT + 1));
+	}
 
 	[Fact]
 	public void Write_DialogueWithoutEnd_ThrowsArgumentException()
