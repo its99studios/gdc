@@ -80,7 +80,7 @@ dialogue greeting:
 		const string source = """
 character Player
 dialogue greeting:
-	extends missing_dialogue
+	extends BaseCharacter
 	end
 """;
 
@@ -89,7 +89,7 @@ dialogue greeting:
 		Assert.False(result.is_valid);
 		Assert.Null(result.bytecode);
 		Assert.Contains(result.diagnostics, diagnostic =>
-			diagnostic.stage == GDCCompilationStage.SEMANTIC_ANALYSIS && diagnostic.code == "SEM004");
+			diagnostic.stage == GDCCompilationStage.SEMANTIC_ANALYSIS && diagnostic.code == "SEM999");
 	}
 
 	[Fact]
@@ -102,7 +102,7 @@ dialogue base:
 dialogue secondary:
 	end
 dialogue start:
-	extends base, secondary
+	extends BaseCharacter, SecondaryCharacter
 	speaker Narrator
 	speaker Player say "Welcome."
 	wait 1.25
@@ -130,7 +130,7 @@ dialogue ending:
 		Assert.Equal(4, file.dialogues.Count);
 
 		GDCBytecodeDialogue start = file.dialogues[2];
-		Assert.Equal(new[] { "base", "secondary" },
+		Assert.Equal(new[] { "BaseCharacter", "SecondaryCharacter" },
 			Assert.IsType<GDCExtendsInstruction>(start.instructions[0]).parentIdentifiers);
 		Assert.Equal("Player", Assert.IsType<GDCSetSpeakerInstruction>(start.instructions[1]).speaker);
 		GDCSayInstruction say = Assert.IsType<GDCSayInstruction>(start.instructions[2]);
