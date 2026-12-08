@@ -140,6 +140,10 @@ public sealed class GDCLexer
 				AddToken(GDCTokenType.COLON, ":", ":", _line, startColumn);
 				return;
 
+			case ',':
+				AddToken(GDCTokenType.COMMA, ",", ",", _line, startColumn);
+				return;
+
 			case '"':
 			case '\'':
 				ScanString(current, startColumn);
