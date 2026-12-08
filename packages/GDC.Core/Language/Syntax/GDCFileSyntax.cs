@@ -1,0 +1,24 @@
+namespace GDC.Core.Language.Syntax;
+
+public sealed class GDCFileSyntax : GDCSyntaxNode
+{
+	public string characterName { get; }
+	public IReadOnlyList<GDCDialogueSyntax> dialogues { get; }
+
+	public GDCFileSyntax(
+		string characterName,
+		IEnumerable<GDCDialogueSyntax> dialogues,
+		GDCSourceLocation location)
+		: base(location)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(characterName);
+		ArgumentNullException.ThrowIfNull(dialogues);
+
+		GDCDialogueSyntax[] dialogueArray = dialogues.ToArray();
+		if (dialogueArray.Any(dialogue => dialogue is null))
+			throw new ArgumentException("Dialogue entries cannot be null.", nameof(dialogues));
+
+		this.characterName = characterName;
+		this.dialogues = Array.AsReadOnly(dialogueArray);
+	}
+}
