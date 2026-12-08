@@ -1,13 +1,19 @@
 namespace GDC.Core.Language.Syntax;
 
-public readonly record struct GDCSourceLocation(int line, int column)
+public readonly struct GDCSourceLocation
 {
-	public GDCSourceLocation
+	public int line { get; }
+	public int column { get; }
+
+	public GDCSourceLocation(int line, int column)
 	{
 		if (line < 1)
 			throw new ArgumentOutOfRangeException(nameof(line));
 
 		if (column < 1)
 			throw new ArgumentOutOfRangeException(nameof(column));
+
+		this.line = line;
+		this.column = column;
 	}
 }
