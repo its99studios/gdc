@@ -25,7 +25,10 @@ public class GDCBytecodeWriterTests
 		Assert.Equal(0UL, metadata.dialogueCount);
 		Assert.Equal(0UL, metadata.instructionDataLength);
 		Assert.Equal(0UL, metadata.characterNameStringIndex);
-		Assert.Equal((byte)0x00, reader.ReadByte());
+		GDCStringTable stringTable = GDCStringTable.Read(reader);
+		Assert.Equal(1, stringTable.count);
+		Assert.Equal("Alex", stringTable.Get(0));
+		Assert.Equal(GDCStringTable.CHARACTER_NAME, stringTable.GetStringType(0));
 		Assert.Equal(stream.Length, stream.Position);
 	}
 
