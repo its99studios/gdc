@@ -89,7 +89,7 @@ public sealed class GDCParser
 			GDCToken token = Current;
 			if (MatchKeyword("say"))
 			{
-				GDCToken? text = Consume(GDCTokenType.STRING, "Expected quoted dialogue text.");
+				GDCToken? text = ConsumeToken(GDCTokenType.STRING, "Expected quoted dialogue text.");
 				if (text is not null)
 					instructions.Add(new GDCSaySyntax((string)text.value!, null, null, Location(token)));
 				ConsumeLineEnd();
@@ -97,12 +97,21 @@ public sealed class GDCParser
 			else if (MatchKeyword("speaker"))
 			{
 				GDCToken? name = ConsumeName("Expected a speaker name.");
-				if (name is not null) instructions.Add(new GDCSetSpeakerSyntax(name.lexeme, Location(token)));
+				if (name is not null && MatchKeyword("say"))
+				{
+					GDCToken? text = ConsumeToken(GDCTokenType.STRING, "Expected quoted dialogue text.");
+					if (text is not null)
+						instructions.Add(new GDCSaySyntax((string)text.value!, name.lexeme, null, Location(token)));
+				}
+				else if (name is not null)
+				{
+					instructions.Add(new GDCSetSpeakerSyntax(name.lexeme, Location(token)));
+				}
 				ConsumeLineEnd();
 			}
 			else if (MatchKeyword("autoadvance"))
 			{
-				GDCToken? number = Consume(GDCTokenType.NUMBER, "Expected an auto-advance duration.");
+				GDCToken? number = ConsumeToken(GDCTokenType.NUMBER, "Expected an auto-advance duration.");
 				double? duration = ParseNumber(number);
 				if (duration is not null)
 				{
@@ -115,7 +124,7 @@ public sealed class GDCParser
 			}
 			else if (MatchKeyword("wait"))
 			{
-				GDCToken? number = Consume(GDCTokenType.NUMBER, "Expected a wait duration.");
+				GDCToken? number = ConsumeToken(GDCTokenType.NUMBER, "Expected a wait duration.");
 				double? duration = ParseNumber(number);
 				GDCWaitUnitSyntax unit = GDCWaitUnitSyntax.SECONDS;
 				if (Match(GDCTokenType.IDENTIFIER) && Previous.lexeme == "f") unit = GDCWaitUnitSyntax.FRAMES;
@@ -198,7 +207,7 @@ public sealed class GDCParser
 			SkipNewlines();
 			if (Check(GDCTokenType.DEDENT) || Check(GDCTokenType.EOF)) break;
 			GDCToken optionToken = Current;
-			GDCToken? label = Consume(GDCTokenType.STRING, "Expected a quoted choice option.");
+			GDCToken? label = ConsumeToken(GDCTokenType.STRING, "Expected a quoted choice option.");
 			if (label is null) { RecoverLine(); continue; }
 			Consume(GDCTokenType.COLON, "Expected ':' after a choice option.");
 			ConsumeLineEnd();
@@ -240,7 +249,7 @@ public sealed class GDCParser
 		return false;
 	}
 
-	private GDCToken? Consume(GDCTokenType type, string message, bool unused = false)
+	private GDCToken? ConsumeToken(GDCTokenType type, string message)
 	{
 		if (Check(type)) return Advance();
 		Report("PAR014", message, Current);
