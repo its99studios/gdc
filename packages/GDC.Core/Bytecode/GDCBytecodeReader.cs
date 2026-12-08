@@ -32,6 +32,17 @@ public class GDCBytecodeReader
 		GDCDialogueDirectory directory = GDCDialogueDirectory.Read(payloadReader, metadata.dialogueCount);
 		GDCStringTable stringTable = GDCStringTable.Read(payloadReader);
 
+		if (metadata.characterNameStringIndex >= (ulong)stringTable.count)
+			throw new InvalidDataException("The character name string index is outside the string table.");
+
+		if (stringTable.GetStringType(metadata.characterNameStringIndex) != GDCStringTable.CHARACTER_NAME)
+			throw new InvalidDataException("The character name string index does not reference a character name.");
+
+		string characterName = stringTable.Get(metadata.characterNameStringIndex);
+
+		if (string.IsNullOrWhiteSpace(characterName))
+			throw new InvalidDataException("The character name cannot be empty.");
+
 		if (metadata.instructionDataLength > int.MaxValue)
 			throw new InvalidDataException("The instruction data exceeds the supported size.");
 
@@ -93,6 +104,6 @@ public class GDCBytecodeReader
 		if (expectedOffset != metadata.instructionDataLength)
 			throw new InvalidDataException("The dialogue directory does not cover the complete instruction data section.");
 
-		return new GDCBytecodeFile(header.bytecodeVersion, dialogues);
+		return new GDCBytecodeFile(header.bytecodeVersion, characterName, dialogues);
 	}
 }
