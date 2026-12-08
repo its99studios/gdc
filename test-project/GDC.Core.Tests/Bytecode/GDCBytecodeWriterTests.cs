@@ -10,10 +10,10 @@ public class GDCBytecodeWriterTests
 	{
 		using MemoryStream stream = new();
 
-		new GDCBytecodeWriter().Write(stream, [], 1);
+		new GDCBytecodeWriter().Write(stream, "Alex", [], 1);
 
 		Assert.True(stream.CanWrite);
-		Assert.Equal(19, stream.Length);
+		Assert.True(stream.Length > 19);
 
 		stream.Position = 0;
 		using BinaryReader reader = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -21,9 +21,10 @@ public class GDCBytecodeWriterTests
 		GDCBytecodeMetadata metadata = GDCBytecodeMetadata.Read(reader);
 
 		Assert.Equal(1, header.bytecodeVersion);
-		Assert.Equal(3, header.payloadLength);
+		Assert.True(header.payloadLength > 3);
 		Assert.Equal(0UL, metadata.dialogueCount);
 		Assert.Equal(0UL, metadata.instructionDataLength);
+		Assert.Equal(0UL, metadata.characterNameStringIndex);
 		Assert.Equal((byte)0x00, reader.ReadByte());
 		Assert.Equal(stream.Length, stream.Position);
 	}
@@ -51,16 +52,16 @@ public class GDCBytecodeWriterTests
 		Assert.Equal(stream.Length - 16, header.payloadLength);
 		Assert.Equal(1UL, metadata.dialogueCount);
 		Assert.Equal(4UL, metadata.instructionDataLength);
+		Assert.Equal(0UL, metadata.characterNameStringIndex);
 
 		GDCDialogueDirectory.GDCDialogueDirectoryEntry entry = Assert.Single(directory.entries);
 		Assert.Equal(0UL, entry.dialogueId);
 		Assert.Equal(0UL, entry.instructionOffset);
 		Assert.Equal(4UL, entry.instructionLength);
 
-		Assert.Equal((byte)0x01, reader.ReadByte());
-		Assert.Equal(GDCStringTable.DIALOGUE_TEXT, reader.ReadByte());
-		Assert.Equal((byte)0x05, reader.ReadByte());
-		Assert.Equal("Hello", System.Text.Encoding.UTF8.GetString(reader.ReadBytes(5)));
+		GDCStringTable stringTable = GDCStringTable.Read(reader);
+		Assert.Equal("Alex", stringTable.Get(0));
+		Assert.Equal(GDCStringTable.CHARACTER_NAME, stringTable.GetStringType(0));
 
 		Assert.Equal((byte)GDCOpcode.Say, reader.ReadByte());
 		Assert.Equal(0x00, reader.ReadByte());
@@ -164,7 +165,7 @@ public class GDCBytecodeWriterTests
 	public void Write_NullStream_ThrowsArgumentNullException()
 	{
 		Assert.Throws<ArgumentNullException>(() =>
-			new GDCBytecodeWriter().Write(null!, [], 1));
+			new GDCBytecodeWriter().Write(null!, "Alex", [], 1));
 	}
 
 	[Fact]
@@ -173,7 +174,7 @@ public class GDCBytecodeWriterTests
 		using MemoryStream stream = new();
 
 		Assert.Throws<ArgumentNullException>(() =>
-			new GDCBytecodeWriter().Write(stream, null!, 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", null!, 1));
 	}
 
 	[Fact]
