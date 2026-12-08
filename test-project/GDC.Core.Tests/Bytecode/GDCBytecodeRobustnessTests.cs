@@ -63,7 +63,7 @@ public class GDCBytecodeRobustnessTests
 	{
 		Assert.Throws<EndOfStreamException>(() =>
 			ReadInstructions(
-				[0x04, 0x01, 0x00, 0x01, 0x80],
+				[0x04, 0x01, 0x00, 0x01, 0x03],
 				[(GDCStringTable.DIALOGUE_TEXT, "Option")]));
 	}
 
@@ -142,7 +142,7 @@ public class GDCBytecodeRobustnessTests
 
 	private static GDCChoiceInstruction CreateNestedChoice(int depth)
 	{
-		IReadOnlyList<GDCInstruction> nestedInstructions = depth == 1
+		List<GDCInstruction> nestedInstructions = depth == 1
 			? [new GDCSayInstruction("Deepest selection")]
 			: [CreateNestedChoice(depth - 1)];
 
