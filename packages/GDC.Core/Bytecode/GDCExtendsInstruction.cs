@@ -10,12 +10,12 @@ public class GDCExtendsInstruction : GDCInstruction
 
 		if (parentIdentifiers.Any(string.IsNullOrWhiteSpace))
 			throw new ArgumentException(
-				"Parent dialogue identifiers cannot be null, empty, or whitespace.",
+				"Parent character names cannot be null, empty, or whitespace.",
 				nameof(parents));
 
 		if (parentIdentifiers.Distinct(StringComparer.Ordinal).Count() != parentIdentifiers.Length)
 			throw new ArgumentException(
-				"Parent dialogue identifiers cannot contain duplicates.",
+				"Parent character names cannot contain duplicates.",
 				nameof(parents));
 
 		this.parents = parentIdentifiers;
