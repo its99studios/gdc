@@ -30,7 +30,7 @@ public class GDCBytecodeCompatibilityTests
 	public void Reader_RejectsUnsupportedBytecodeVersion()
 	{
 		using MemoryStream stream = new();
-		new GDCBytecodeWriter().Write(stream, [], GDCBytecodeVersion.CURRENT);
+		new GDCBytecodeWriter().Write(stream, "Alex", [], GDCBytecodeVersion.CURRENT);
 		stream.Position = 4;
 		using (BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
 			writer.Write(GDCBytecodeVersion.CURRENT + 1);
@@ -45,7 +45,7 @@ public class GDCBytecodeCompatibilityTests
 	public void Reader_AcceptsCurrentBytecodeVersion()
 	{
 		using MemoryStream stream = new();
-		new GDCBytecodeWriter().Write(stream, [], GDCBytecodeVersion.CURRENT);
+		new GDCBytecodeWriter().Write(stream, "Alex", [], GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
 
 		GDCBytecodeReader reader = new();
