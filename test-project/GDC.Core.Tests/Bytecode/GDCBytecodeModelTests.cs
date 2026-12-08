@@ -34,9 +34,10 @@ public class GDCBytecodeModelTests
 	{
 		List<GDCBytecodeDialogue> dialogues = [new([new GDCEndInstruction()])];
 
-		GDCBytecodeFile file = new(GDCBytecodeVersion.CURRENT, dialogues);
+		GDCBytecodeFile file = new(GDCBytecodeVersion.CURRENT, "Alex", dialogues);
 
 		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
+		Assert.Equal("Alex", file.characterName);
 		Assert.Equal(dialogues, file.dialogues);
 	}
 
@@ -44,14 +45,14 @@ public class GDCBytecodeModelTests
 	public void File_RejectsNegativeBytecodeVersion()
 	{
 		Assert.Throws<ArgumentOutOfRangeException>(() =>
-			new GDCBytecodeFile(-1, []));
+			new GDCBytecodeFile(-1, "Alex", []));
 	}
 
 	[Fact]
 	public void File_RejectsNullDialogues()
 	{
 		Assert.Throws<ArgumentNullException>(() =>
-			new GDCBytecodeFile(GDCBytecodeVersion.CURRENT, null!));
+			new GDCBytecodeFile(GDCBytecodeVersion.CURRENT, "Alex", null!));
 	}
 
 	[Fact]
@@ -60,7 +61,7 @@ public class GDCBytecodeModelTests
 		List<GDCBytecodeDialogue> dialogues = [new([new GDCEndInstruction()]), null!];
 
 		Assert.Throws<ArgumentException>(() =>
-			new GDCBytecodeFile(GDCBytecodeVersion.CURRENT, dialogues));
+			new GDCBytecodeFile(GDCBytecodeVersion.CURRENT, "Alex", dialogues));
 	}
 
 	[Fact]
