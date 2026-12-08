@@ -117,7 +117,7 @@ public sealed class GDCParserTests
 		GDCChoiceSyntax choice = Assert.IsType<GDCChoiceSyntax>(
 			result.file!.dialogues[0].instructions[0]);
 		GDCChoiceOptionSyntax option = Assert.Single(choice.options);
-		Assert.Equal("Continue", option.label);
+		Assert.Equal("Continue", option.text);
 		Assert.IsType<GDCSaySyntax>(Assert.Single(option.instructions));
 	}
 
