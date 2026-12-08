@@ -8,14 +8,14 @@ public class GDCBytecodeMetadataTests
 	[Fact]
 	public void Write_UsesUnsignedLeb128ForBothFields()
 	{
-		GDCBytecodeMetadata metadata = new(2, 300);
+		GDCBytecodeMetadata metadata = new(2, 300, 4);
 
 		using MemoryStream stream = new();
 		using BinaryWriter writer = new(stream);
 
 		metadata.Write(writer);
 
-		Assert.Equal(new byte[] { 0x02, 0xAC, 0x02 }, stream.ToArray());
+		Assert.Equal(new byte[] { 0x02, 0xAC, 0x02, 0x04 }, stream.ToArray());
 	}
 
 	[Theory]
@@ -25,7 +25,7 @@ public class GDCBytecodeMetadataTests
 	[InlineData(ulong.MaxValue, ulong.MaxValue)]
 	public void Write_ThenRead_ReturnsOriginalValues(ulong dialogueCount, ulong instructionDataLength)
 	{
-		GDCBytecodeMetadata metadata = new(dialogueCount, instructionDataLength);
+		GDCBytecodeMetadata metadata = new(dialogueCount, instructionDataLength, 2);
 
 		using MemoryStream stream = new();
 		using BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -39,6 +39,7 @@ public class GDCBytecodeMetadataTests
 
 		Assert.Equal(dialogueCount, result.dialogueCount);
 		Assert.Equal(instructionDataLength, result.instructionDataLength);
+			Assert.Equal(2UL, result.characterNameStringIndex);
 	}
 
 	[Fact]
@@ -53,7 +54,7 @@ public class GDCBytecodeMetadataTests
 	[Fact]
 	public void Write_WhenWriterIsNull_ThrowsArgumentNullException()
 	{
-		GDCBytecodeMetadata metadata = new(1, 1);
+		GDCBytecodeMetadata metadata = new(1, 1, 0);
 
 		Assert.Throws<ArgumentNullException>(() => metadata.Write(null!));
 	}
