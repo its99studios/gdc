@@ -10,7 +10,7 @@ public class GDCBytecodeWriterTests
 	{
 		using MemoryStream stream = new();
 
-		new GDCBytecodeWriter().Write(stream, "Alex", "Alex", [], 1);
+		new GDCBytecodeWriter().Write(stream, "Alex", [], 1);
 
 		Assert.True(stream.CanWrite);
 		Assert.True(stream.Length > 19);
@@ -174,7 +174,7 @@ public class GDCBytecodeWriterTests
 		using MemoryStream stream = new();
 
 		Assert.Throws<ArgumentNullException>(() =>
-			new GDCBytecodeWriter().Write(stream, "Alex", "Alex", null!, 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", null!, 1));
 	}
 
 	[Fact]
