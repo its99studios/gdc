@@ -86,11 +86,12 @@ public sealed class GDCParserTests
 	[Fact]
 	public void RecoversFromUnexpectedTopLevelContentAndParsesFollowingDialogue()
 	{
-		const string source =
-			"character Player\\n" +
-			"unexpected_content\\n" +
-			"dialogue greeting:\\n" +
-			"\\tend\\n";
+		const string source = """
+character Player
+unexpected_content
+dialogue greeting:
+	end
+""";
 
 		GDCParseResult result = new GDCParser().Parse(source);
 
@@ -102,14 +103,15 @@ public sealed class GDCParserTests
 	[Fact]
 	public void RecoversFromMalformedChoiceOptionAndParsesFollowingOption()
 	{
-		const string source =
-			"character Player\\n" +
-			"dialogue greeting:\\n" +
-			"\\tchoice:\\n" +
-			"\\t\\tinvalid_option\\n" +
-			"\\t\\t\\\"Continue\\\":\\n" +
-			"\\t\\t\\tsay \\\"Hello\\\"\\n" +
-			"\\tend\\n";
+		const string source = """
+character Player
+dialogue greeting:
+	choice:
+		invalid_option
+		"Continue":
+			say "Hello"
+	end
+""";
 
 		GDCParseResult result = new GDCParser().Parse(source);
 
@@ -124,14 +126,15 @@ public sealed class GDCParserTests
 	[Fact]
 	public void ReportsEndInsideChoiceWithoutLosingFollowingInstructions()
 	{
-		const string source =
-			"character Player\\n" +
-			"dialogue greeting:\\n" +
-			"\\tchoice:\\n" +
-			"\\t\\t\\\"Continue\\\":\\n" +
-			"\\t\\t\\tend\\n" +
-			"\\t\\t\\tsay \\\"Still here\\\"\\n" +
-			"\\tend\\n";
+		const string source = """
+character Player
+dialogue greeting:
+	choice:
+		"Continue":
+			end
+			say "Still here"
+	end
+""";
 
 		GDCParseResult result = new GDCParser().Parse(source);
 
@@ -142,5 +145,4 @@ public sealed class GDCParserTests
 		Assert.Contains(option.instructions, instruction => instruction is GDCSaySyntax);
 		Assert.IsType<GDCEndSyntax>(result.file.dialogues[0].instructions[^1]);
 	}
-
 }
