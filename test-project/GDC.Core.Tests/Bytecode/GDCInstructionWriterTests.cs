@@ -295,7 +295,7 @@ public class GDCInstructionWriterTests
 
 		instructionWriter.Write(
 			binaryWriter,
-			new GDCExtendsInstruction(["base_dialogue", "shared_dialogue"]),
+			new GDCExtendsInstruction(["BaseCharacter", "SharedCharacter"]),
 			stringTable);
 
 		Assert.Equal(
@@ -319,17 +319,17 @@ public class GDCInstructionWriterTests
 	}
 
 	[Fact]
-	public void Write_ExtendsInstruction_ReusesDialogueIdentifierIndices()
+	public void Write_ExtendsInstruction_ReusesCharacterNameIndices()
 	{
 		using MemoryStream stream = new();
 		using BinaryWriter binaryWriter = new(stream);
 		GDCInstructionWriter instructionWriter = new();
 		GDCStringTable stringTable = new();
-		stringTable.Add(GDCStringTable.DIALOGUE_IDENTIFIER, "base_dialogue");
+		stringTable.Add(GDCStringTable.CHARACTER_NAME, "BaseCharacter");
 
 		instructionWriter.Write(
 			binaryWriter,
-			new GDCExtendsInstruction(["base_dialogue", "shared_dialogue"]),
+			new GDCExtendsInstruction(["BaseCharacter", "SharedCharacter"]),
 			stringTable);
 
 		Assert.Equal(
