@@ -25,6 +25,7 @@ public class GDCLexerTests
 			token => AssertToken(token, GDCTokenType.KEYWORD, "say", 3, 2),
 			token => AssertToken(token, GDCTokenType.STRING, "\"Hello\"", 3, 6),
 			token => AssertToken(token, GDCTokenType.NEWLINE, "", 3, 13),
+			token => AssertToken(token, GDCTokenType.NEWLINE, "", 4, 1),
 			token => AssertToken(token, GDCTokenType.DEDENT, "", 5, 1),
 			token => AssertToken(token, GDCTokenType.EOF, "", 5, 1));
 	}
