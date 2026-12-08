@@ -67,7 +67,7 @@ public class GDCBytecodeWriterTests
 		Assert.Equal(GDCStringTable.CHARACTER_NAME, stringTable.GetStringType(0));
 
 		Assert.Equal((byte)GDCOpcode.Say, reader.ReadByte());
-		Assert.Equal(0x00, reader.ReadByte());
+		Assert.Equal(0x01, reader.ReadByte());
 		Assert.Equal(0x00, reader.ReadByte());
 		Assert.Equal((byte)GDCOpcode.End, reader.ReadByte());
 		Assert.Equal(stream.Length, stream.Position);
