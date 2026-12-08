@@ -6,7 +6,7 @@ namespace GDC.Core.Tests.Bytecode;
 public class GDCBytecodeMetadataTests
 {
 	[Fact]
-	public void Write_UsesUnsignedLeb128ForBothFields()
+	public void Write_UsesUnsignedLeb128ForAllFields()
 	{
 		GDCBytecodeMetadata metadata = new(2, 300, 4);
 
