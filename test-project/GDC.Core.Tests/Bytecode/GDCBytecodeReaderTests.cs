@@ -9,7 +9,7 @@ public class GDCBytecodeReaderTests
 	public void Read_EmptyFile_ReturnsFileWithNoDialogues()
 	{
 		using MemoryStream stream = new();
-		new GDCBytecodeWriter().Write(stream, "Alex", "Alex", [], GDCBytecodeVersion.CURRENT);
+		new GDCBytecodeWriter().Write(stream, "Alex", [], GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
 
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
@@ -196,7 +196,7 @@ public class GDCBytecodeReaderTests
 	public void Read_TruncatedPayload_ThrowsEndOfStreamException()
 	{
 		using MemoryStream source = new();
-		new GDCBytecodeWriter().Write(source, "Alex", "Alex", [], 1);
+		new GDCBytecodeWriter().Write(source, "Alex", [], 1);
 		byte[] bytes = source.ToArray()[..^1];
 		using MemoryStream stream = new(bytes);
 
