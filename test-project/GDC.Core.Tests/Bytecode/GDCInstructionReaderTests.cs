@@ -120,7 +120,7 @@ public class GDCInstructionReaderTests
 			[0x07, 0x02, 0x00, 0x01],
 			[(GDCStringTable.CHARACTER_NAME, "BaseCharacter"), (GDCStringTable.CHARACTER_NAME, "SharedCharacter")],
 			instruction => Assert.Equal(
-				new[] { "base", "shared" },
+				new[] { "BaseCharacter", "SharedCharacter" },
 				Assert.IsType<GDCExtendsInstruction>(instruction).parents));
 	}
 
