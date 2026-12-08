@@ -82,4 +82,65 @@ public sealed class GDCParserTests
 
 		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "PAR003");
 	}
+
+	[Fact]
+	public void RecoversFromUnexpectedTopLevelContentAndParsesFollowingDialogue()
+	{
+		const string source =
+			"character Player\\n" +
+			"unexpected_content\\n" +
+			"dialogue greeting:\\n" +
+			"\\tend\\n";
+
+		GDCParseResult result = new GDCParser().Parse(source);
+
+		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "PAR002");
+		Assert.Single(result.file!.dialogues);
+		Assert.Equal("greeting", result.file.dialogues[0].identifier);
+	}
+
+	[Fact]
+	public void RecoversFromMalformedChoiceOptionAndParsesFollowingOption()
+	{
+		const string source =
+			"character Player\\n" +
+			"dialogue greeting:\\n" +
+			"\\tchoice:\\n" +
+			"\\t\\tinvalid_option\\n" +
+			"\\t\\t\\\"Continue\\\":\\n" +
+			"\\t\\t\\tsay \\\"Hello\\\"\\n" +
+			"\\tend\\n";
+
+		GDCParseResult result = new GDCParser().Parse(source);
+
+		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "PAR014");
+		GDCChoiceSyntax choice = Assert.IsType<GDCChoiceSyntax>(
+			result.file!.dialogues[0].instructions[0]);
+		GDCChoiceOptionSyntax option = Assert.Single(choice.options);
+		Assert.Equal("Continue", option.label);
+		Assert.IsType<GDCSaySyntax>(Assert.Single(option.instructions));
+	}
+
+	[Fact]
+	public void ReportsEndInsideChoiceWithoutLosingFollowingInstructions()
+	{
+		const string source =
+			"character Player\\n" +
+			"dialogue greeting:\\n" +
+			"\\tchoice:\\n" +
+			"\\t\\t\\\"Continue\\\":\\n" +
+			"\\t\\t\\tend\\n" +
+			"\\t\\t\\tsay \\\"Still here\\\"\\n" +
+			"\\tend\\n";
+
+		GDCParseResult result = new GDCParser().Parse(source);
+
+		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "PAR008");
+		GDCChoiceSyntax choice = Assert.IsType<GDCChoiceSyntax>(
+			result.file!.dialogues[0].instructions[0]);
+		GDCChoiceOptionSyntax option = Assert.Single(choice.options);
+		Assert.Contains(option.instructions, instruction => instruction is GDCSaySyntax);
+		Assert.IsType<GDCEndSyntax>(result.file.dialogues[0].instructions[^1]);
+	}
+
 }
