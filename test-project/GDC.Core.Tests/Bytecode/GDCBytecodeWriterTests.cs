@@ -104,6 +104,15 @@ public class GDCBytecodeWriterTests
 
 
 	[Fact]
+	public void Write_EmptyCharacterName_ThrowsArgumentException()
+	{
+		using MemoryStream stream = new();
+
+		Assert.Throws<ArgumentException>(() =>
+			new GDCBytecodeWriter().Write(stream, " ", [], GDCBytecodeVersion.CURRENT));
+	}
+
+	[Fact]
 	public void Write_UnsupportedBytecodeVersion_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new();
