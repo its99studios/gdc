@@ -10,7 +10,7 @@ public class GDCBytecodeWriterTests
 	{
 		using MemoryStream stream = new();
 
-		new GDCBytecodeWriter().Write(stream, "Alex", [], 1);
+		new GDCBytecodeWriter().Write(stream, "Alex", "Alex", [], 1);
 
 		Assert.True(stream.CanWrite);
 		Assert.True(stream.Length > 19);
@@ -39,7 +39,7 @@ public class GDCBytecodeWriterTests
 			new GDCEndInstruction()
 		]);
 
-		new GDCBytecodeWriter().Write(stream, [dialogue], GDCBytecodeVersion.CURRENT);
+		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT);
 
 		stream.Position = 0;
 		using BinaryReader reader = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -77,7 +77,7 @@ public class GDCBytecodeWriterTests
 		GDCBytecodeDialogue first = new([new GDCEndInstruction()]);
 		GDCBytecodeDialogue second = new([new GDCSayInstruction("Second"), new GDCEndInstruction()]);
 
-		new GDCBytecodeWriter().Write(stream, [first, second], 1);
+		new GDCBytecodeWriter().Write(stream, "Alex", [first, second], 1);
 
 		stream.Position = 16;
 		using BinaryReader reader = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -109,7 +109,7 @@ public class GDCBytecodeWriterTests
 		using MemoryStream stream = new();
 
 		Assert.Throws<InvalidDataException>(() =>
-			new GDCBytecodeWriter().Write(stream, [], GDCBytecodeVersion.CURRENT + 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", [], GDCBytecodeVersion.CURRENT + 1));
 	}
 
 	[Fact]
@@ -123,7 +123,7 @@ public class GDCBytecodeWriterTests
 		GDCBytecodeDialogue dialogue = new([choice, new GDCEndInstruction()]);
 
 		Assert.Throws<ArgumentException>(() =>
-			new GDCBytecodeWriter().Write(stream, [dialogue], GDCBytecodeVersion.CURRENT));
+			new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT));
 	}
 
 	[Fact]
@@ -133,7 +133,7 @@ public class GDCBytecodeWriterTests
 		GDCBytecodeDialogue dialogue = new([new GDCSayInstruction("Hello")]);
 
 		Assert.Throws<ArgumentException>(() =>
-			new GDCBytecodeWriter().Write(stream, [dialogue], 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], 1));
 	}
 
 	[Fact]
@@ -143,7 +143,7 @@ public class GDCBytecodeWriterTests
 		GDCBytecodeDialogue dialogue = new([]);
 
 		Assert.Throws<ArgumentException>(() =>
-			new GDCBytecodeWriter().Write(stream, [dialogue], 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], 1));
 	}
 
 	[Fact]
@@ -158,7 +158,7 @@ public class GDCBytecodeWriterTests
 		]);
 
 		Assert.Throws<ArgumentException>(() =>
-			new GDCBytecodeWriter().Write(stream, [dialogue], 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], 1));
 	}
 
 	[Fact]
@@ -174,7 +174,7 @@ public class GDCBytecodeWriterTests
 		using MemoryStream stream = new();
 
 		Assert.Throws<ArgumentNullException>(() =>
-			new GDCBytecodeWriter().Write(stream, "Alex", null!, 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", "Alex", null!, 1));
 	}
 
 	[Fact]
@@ -184,6 +184,6 @@ public class GDCBytecodeWriterTests
 		using MemoryStream stream = new(source.ToArray(), writable: false);
 
 		Assert.Throws<ArgumentException>(() =>
-			new GDCBytecodeWriter().Write(stream, [], 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", [], 1));
 	}
 }
