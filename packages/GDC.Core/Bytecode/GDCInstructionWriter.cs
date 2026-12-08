@@ -139,7 +139,7 @@ public class GDCInstructionWriter
 		foreach (string parent in instruction.parents)
 		{
 			ulong parentIndex = stringTable.Add(
-				GDCStringTable.DIALOGUE_IDENTIFIER,
+				GDCStringTable.CHARACTER_NAME,
 				parent);
 
 			LEB128.WriteUnsigned(writer, parentIndex);
