@@ -184,6 +184,34 @@ public class GDCBytecodeReaderTests
 	}
 
 	[Fact]
+	public void Read_CharacterNameIndexOutsideStringTable_ThrowsInvalidDataException()
+	{
+		using MemoryStream source = new();
+		new GDCBytecodeWriter().Write(source, "Alex", [], GDCBytecodeVersion.CURRENT);
+		byte[] bytes = source.ToArray();
+		bytes[18] = 0x7F;
+		using MemoryStream malformed = new(bytes);
+
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(malformed));
+	}
+
+	[Fact]
+	public void Read_CharacterNameIndexWithWrongStringType_ThrowsInvalidDataException()
+	{
+		using MemoryStream source = new();
+		new GDCBytecodeWriter().Write(
+			source,
+			"Alex",
+			[new GDCBytecodeDialogue([new GDCSayInstruction("Hello"), new GDCEndInstruction()])],
+			GDCBytecodeVersion.CURRENT);
+		byte[] bytes = source.ToArray();
+		bytes[18] = 0x01;
+		using MemoryStream malformed = new(bytes);
+
+		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(malformed));
+	}
+
+	[Fact]
 	public void Read_InvalidSignature_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new(new byte[19]);
