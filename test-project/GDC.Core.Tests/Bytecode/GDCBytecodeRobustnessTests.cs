@@ -8,7 +8,8 @@ public class GDCBytecodeRobustnessTests
 	[Fact]
 	public void InstructionReader_RejectsTruncatedSayFlags()
 	{
-		Assert.Throws<EndOfStreamException>(() => ReadInstructions([0x01, 0x00], []));
+		Assert.Throws<EndOfStreamException>(() =>
+			ReadInstructions([0x01, 0x00], [(GDCStringTable.DIALOGUE_TEXT, "Hello")]));
 	}
 
 	[Fact]
