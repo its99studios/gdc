@@ -186,7 +186,7 @@ public class GDCInstructionReader
 		List<string> parents = new((int)parentCount);
 
 		for (ulong i = 0; i < parentCount; i++)
-			parents.Add(ReadString(reader, stringTable, GDCStringTable.DIALOGUE_IDENTIFIER));
+			parents.Add(ReadString(reader, stringTable, GDCStringTable.CHARACTER_NAME));
 
 		try
 		{
@@ -194,7 +194,7 @@ public class GDCInstructionReader
 		}
 		catch (ArgumentException exception)
 		{
-			throw new InvalidDataException("The Extends instruction contains invalid parent identifiers.", exception);
+			throw new InvalidDataException("The Extends instruction contains invalid parent character names.", exception);
 		}
 	}
 
