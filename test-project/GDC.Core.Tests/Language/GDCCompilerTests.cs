@@ -75,7 +75,7 @@ dialogue greeting:
 	}
 
 	[Fact]
-	public void Compile_SemanticError_DoesNotProduceBytecode()
+	public void Compile_ParentCharacterReference_DoesNotRequireProjectContext()
 	{
 		const string source = """
 character Player
@@ -86,10 +86,13 @@ dialogue greeting:
 
 		GDCCompilationResult result = new GDCCompiler().Compile(source);
 
-		Assert.False(result.is_valid);
-		Assert.Null(result.bytecode);
-		Assert.Contains(result.diagnostics, diagnostic =>
-			diagnostic.stage == GDCCompilationStage.SEMANTIC_ANALYSIS && diagnostic.code == "SEM999");
+		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
+		Assert.NotNull(result.bytecode);
+
+		using MemoryStream stream = new(result.bytecode);
+		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
+		GDCExtendsInstruction extends = Assert.IsType<GDCExtendsInstruction>(Assert.Single(file.dialogues).instructions[0]);
+		Assert.Equal(new[] { "BaseCharacter" }, extends.parents);
 	}
 
 	[Fact]
