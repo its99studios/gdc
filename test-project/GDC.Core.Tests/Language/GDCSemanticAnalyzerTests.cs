@@ -9,15 +9,14 @@ public sealed class GDCSemanticAnalyzerTests
 	private static readonly GDCSourceLocation _location = new(1, 1);
 
 	[Fact]
-	public void AcceptsValidParentAndSwitchReferences()
+	public void AcceptsParentCharacterReferencesAndValidSwitchReferences()
 	{
 		GDCFileSyntax file = new("Player",
 		[
-			new GDCDialogueSyntax("base", [new GDCEndSyntax(_location)], _location),
-			new GDCDialogueSyntax("child",
+			new GDCDialogueSyntax("start",
 			[
-				new GDCExtendsSyntax(["base"], _location),
-				new GDCSwitchSyntax("base", _location),
+				new GDCExtendsSyntax(["BaseCharacter", "OtherCharacter"], _location),
+				new GDCSwitchSyntax("start", _location),
 				new GDCEndSyntax(_location)
 			], _location)
 		], _location);
@@ -28,20 +27,35 @@ public sealed class GDCSemanticAnalyzerTests
 	}
 
 	[Fact]
-	public void ReportsMissingParentAndSwitchTarget()
+	public void DoesNotRequireParentCharactersToBePresentDuringSingleFileCompilation()
 	{
 		GDCFileSyntax file = new("Player",
 		[
 			new GDCDialogueSyntax("start",
 			[
-				new GDCExtendsSyntax(["missing"], _location),
+				new GDCExtendsSyntax(["CharacterFromAnotherFile"], _location)
+			], _location)
+		], _location);
+
+		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
+
+		Assert.True(result.is_valid);
+		Assert.DoesNotContain(result.diagnostics, diagnostic => diagnostic.code == "SEM004");
+	}
+
+	[Fact]
+	public void ReportsMissingSwitchTarget()
+	{
+		GDCFileSyntax file = new("Player",
+		[
+			new GDCDialogueSyntax("start",
+			[
 				new GDCSwitchSyntax("also_missing", _location)
 			], _location)
 		], _location);
 
 		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
 
-		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "SEM004");
 		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "SEM005");
 	}
 
@@ -52,9 +66,8 @@ public sealed class GDCSemanticAnalyzerTests
 		[
 			new GDCDialogueSyntax("start",
 			[
-				new GDCExtendsSyntax(["start", "base", "base"], _location)
-			], _location),
-			new GDCDialogueSyntax("base", [], _location)
+				new GDCExtendsSyntax(["Player", "BaseCharacter", "BaseCharacter"], _location)
+			], _location)
 		], _location);
 
 		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
@@ -64,17 +77,16 @@ public sealed class GDCSemanticAnalyzerTests
 	}
 
 	[Fact]
-	public void ReportsIndirectInheritanceCycles()
+	public void ReportsDuplicateDialogueIdentifiers()
 	{
 		GDCFileSyntax file = new("Player",
 		[
-			new GDCDialogueSyntax("first", [new GDCExtendsSyntax(["second"], _location)], _location),
-			new GDCDialogueSyntax("second", [new GDCExtendsSyntax(["third"], _location)], _location),
-			new GDCDialogueSyntax("third", [new GDCExtendsSyntax(["first"], _location)], _location)
+			new GDCDialogueSyntax("start", [], _location),
+			new GDCDialogueSyntax("start", [], _location)
 		], _location);
 
 		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
 
-		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "SEM006");
+		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "SEM001");
 	}
 }
