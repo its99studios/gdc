@@ -93,6 +93,60 @@ dialogue greeting:
 	}
 
 	[Fact]
+	public void Compile_AllInstructionKindsAndMultipleDialogues_RoundTrip()
+	{
+		const string source = """
+character Player
+dialogue base:
+	end
+dialogue secondary:
+	end
+dialogue start:
+	extends base, secondary
+	speaker Narrator
+	speaker Player say "Welcome."
+	wait 1.25
+	wait 3f
+	choice:
+		"Continue":
+			event continued
+		"Finish":
+			switch ending
+	end
+dialogue ending:
+	say "The end."
+	end
+""";
+
+		GDCCompilationResult result = new GDCCompiler().Compile(source);
+
+		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
+		Assert.NotNull(result.bytecode);
+
+		using MemoryStream stream = new(result.bytecode);
+		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
+
+		Assert.Equal("Player", file.characterName);
+		Assert.Equal(4, file.dialogues.Count);
+
+		GDCBytecodeDialogue start = file.dialogues[2];
+		Assert.Equal(new[] { "base", "secondary" },
+			Assert.IsType<GDCExtendsInstruction>(start.instructions[0]).parentIdentifiers);
+		Assert.Equal("Player", Assert.IsType<GDCSetSpeakerInstruction>(start.instructions[1]).speaker);
+		GDCSayInstruction say = Assert.IsType<GDCSayInstruction>(start.instructions[2]);
+		Assert.Equal("Welcome.", say.text);
+		Assert.Equal("Narrator", say.speakerOverride);
+		Assert.Equal(1.25f, Assert.IsType<GDCWaitInstruction>(start.instructions[3]).duration);
+		Assert.Equal(3u, Assert.IsType<GDCWaitInstruction>(start.instructions[4]).duration);
+
+		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(start.instructions[5]);
+		Assert.IsType<GDCEventInstruction>(choice.options[0].instructions[0]);
+		Assert.IsType<GDCSwitchInstruction>(choice.options[1].instructions[0]);
+		Assert.IsType<GDCEndInstruction>(start.instructions[^1]);
+		Assert.IsType<GDCSayInstruction>(file.dialogues[3].instructions[0]);
+	}
+
+	[Fact]
 	public void Compile_NullSource_ThrowsArgumentNullException()
 	{
 		Assert.Throws<ArgumentNullException>(() => new GDCCompiler().Compile(null!));
