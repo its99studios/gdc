@@ -219,7 +219,7 @@ public class GDCBytecodeReaderTests
 	public void Read_OverlappingDialogueRanges_ThrowsInvalidDataException()
 	{
 		byte[] bytes = CreateTwoDialogueFile();
-		// Header (16), metadata (2), first directory entry (3), then the
+		// Header (16), metadata (3), first directory entry (3), then the
 		// second entry's ID. Its offset is the next byte.
 		bytes[23] = 0x00;
 		using MemoryStream stream = new(bytes);
@@ -242,7 +242,7 @@ public class GDCBytecodeReaderTests
 	{
 		byte[] bytes = CreateTwoDialogueFile();
 		// The second dialogue begins at offset 1; increase its length from 1 to 2.
-		bytes[23] = 0x02;
+		bytes[24] = 0x02;
 		using MemoryStream stream = new(bytes);
 
 		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
@@ -253,6 +253,7 @@ public class GDCBytecodeReaderTests
 		using MemoryStream stream = new();
 		new GDCBytecodeWriter().Write(
 			stream,
+			"Alex",
 			[
 				new GDCBytecodeDialogue([new GDCEndInstruction()]),
 				new GDCBytecodeDialogue([new GDCEndInstruction()])
