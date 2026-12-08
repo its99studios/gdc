@@ -7,6 +7,7 @@ public enum GDCTokenType
 	STRING,
 	NUMBER,
 	COLON,
+	COMMA,
 	NEWLINE,
 	INDENT,
 	DEDENT,
