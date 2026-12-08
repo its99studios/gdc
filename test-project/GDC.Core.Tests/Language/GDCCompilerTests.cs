@@ -135,10 +135,10 @@ dialogue ending:
 		GDCBytecodeDialogue start = file.dialogues[2];
 		Assert.Equal(new[] { "BaseCharacter", "SecondaryCharacter" },
 			Assert.IsType<GDCExtendsInstruction>(start.instructions[0]).parents);
-		Assert.Equal("Player", Assert.IsType<GDCSetSpeakerInstruction>(start.instructions[1]).speaker);
+		Assert.Equal("Narrator", Assert.IsType<GDCSetSpeakerInstruction>(start.instructions[1]).speaker);
 		GDCSayInstruction say = Assert.IsType<GDCSayInstruction>(start.instructions[2]);
 		Assert.Equal("Welcome.", say.text);
-		Assert.Equal("Narrator", say.speaker_override);
+		Assert.Equal("Player", say.speaker_override);
 		Assert.Equal(1.25f, Assert.IsType<GDCWaitInstruction>(start.instructions[3]).seconds);
 		Assert.Equal(3u, Assert.IsType<GDCWaitInstruction>(start.instructions[4]).frames);
 
