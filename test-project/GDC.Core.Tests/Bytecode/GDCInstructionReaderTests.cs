@@ -118,7 +118,7 @@ public class GDCInstructionReaderTests
 	{
 		AssertInstruction(
 			[0x07, 0x02, 0x00, 0x01],
-			[(GDCStringTable.DIALOGUE_IDENTIFIER, "base"), (GDCStringTable.DIALOGUE_IDENTIFIER, "shared")],
+			[(GDCStringTable.CHARACTER_NAME, "BaseCharacter"), (GDCStringTable.CHARACTER_NAME, "SharedCharacter")],
 			instruction => Assert.Equal(
 				new[] { "base", "shared" },
 				Assert.IsType<GDCExtendsInstruction>(instruction).parents));
@@ -236,11 +236,11 @@ public class GDCInstructionReaderTests
 	}
 
 	[Fact]
-	public void Read_RejectsInvalidExtendsParentIdentifier()
+	public void Read_RejectsInvalidExtendsParentCharacterName()
 	{
 		Assert.Throws<InvalidDataException>(() => Read(
 			[0x07, 0x01, 0x00],
-			[(GDCStringTable.DIALOGUE_IDENTIFIER, " ")]));
+			[(GDCStringTable.CHARACTER_NAME, " ")]));
 	}
 
 	[Fact]
