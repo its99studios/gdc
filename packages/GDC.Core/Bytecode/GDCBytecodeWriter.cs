@@ -2,9 +2,10 @@ namespace GDC.Core.Bytecode;
 
 public class GDCBytecodeWriter
 {
-	public void Write(Stream stream, IEnumerable<GDCBytecodeDialogue> dialogues, int bytecodeVersion)
+	public void Write(Stream stream, string characterName, IEnumerable<GDCBytecodeDialogue> dialogues, int bytecodeVersion)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
+		ArgumentException.ThrowIfNullOrWhiteSpace(characterName);
 		ArgumentNullException.ThrowIfNull(dialogues);
 		GDCBytecodeCompatibility.Validate(bytecodeVersion);
 
@@ -20,6 +21,7 @@ public class GDCBytecodeWriter
 			ValidateDialogueTerminator(dialogue);
 
 		GDCStringTable stringTable = new();
+		ulong characterNameStringIndex = stringTable.Add(GDCStringTable.CHARACTER_NAME, characterName);
 		GDCInstructionWriter instructionWriter = new();
 		List<byte[]> instructionData = [];
 
@@ -47,7 +49,10 @@ public class GDCBytecodeWriter
 		using MemoryStream payloadStream = new();
 		using (BinaryWriter payloadWriter = new(payloadStream, System.Text.Encoding.UTF8, leaveOpen: true))
 		{
-			GDCBytecodeMetadata metadata = new((ulong)dialogueList.Count, totalInstructionDataLength);
+			GDCBytecodeMetadata metadata = new(
+				(ulong)dialogueList.Count,
+				totalInstructionDataLength,
+				characterNameStringIndex);
 			metadata.Write(payloadWriter);
 			directory.Write(payloadWriter);
 			stringTable.Write(payloadWriter);
