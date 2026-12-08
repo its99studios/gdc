@@ -1,0 +1,19 @@
+namespace GDC.Core.Language;
+
+public sealed class GDCLexerResult
+{
+	public IReadOnlyList<GDCToken> tokens { get; }
+	public IReadOnlyList<GDCLexerDiagnostic> diagnostics { get; }
+	public bool is_valid => diagnostics.Count == 0;
+
+	public GDCLexerResult(
+		IEnumerable<GDCToken> tokens,
+		IEnumerable<GDCLexerDiagnostic> diagnostics)
+	{
+		ArgumentNullException.ThrowIfNull(tokens);
+		ArgumentNullException.ThrowIfNull(diagnostics);
+
+		this.tokens = tokens.ToArray();
+		this.diagnostics = diagnostics.ToArray();
+	}
+}
