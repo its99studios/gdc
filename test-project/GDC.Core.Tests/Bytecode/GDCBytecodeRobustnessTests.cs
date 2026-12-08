@@ -113,6 +113,7 @@ public class GDCBytecodeRobustnessTests
 		using MemoryStream stream = new();
 		new GDCBytecodeWriter().Write(
 			stream,
+			"Alex",
 			[firstDialogue, secondDialogue, thirdDialogue],
 			GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
