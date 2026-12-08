@@ -42,6 +42,10 @@ public sealed class GDCParser
 			SkipNewlines();
 			if (Check(GDCTokenType.EOF)) break;
 
+			// A dialogue block can leave a dedent at the file level during error recovery.
+			// Consume it here so the top-level parser always makes progress.
+			if (Match(GDCTokenType.DEDENT)) continue;
+
 			if (!MatchKeyword("dialogue"))
 			{
 				Report("PAR002", "Expected a dialogue declaration.", Current);
