@@ -140,7 +140,7 @@ dialogue ending:
 		Assert.Equal("Welcome.", say.text);
 		Assert.Equal("Narrator", say.speaker_override);
 		Assert.Equal(1.25f, Assert.IsType<GDCWaitInstruction>(start.instructions[3]).seconds);
-		Assert.Equal(3u, Assert.IsType<GDCWaitInstruction>(start.instructions[4]).duration);
+		Assert.Equal(3u, Assert.IsType<GDCWaitInstruction>(start.instructions[4]).frames);
 
 		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(start.instructions[5]);
 		Assert.IsType<GDCEventInstruction>(choice.options[0].instructions[0]);
