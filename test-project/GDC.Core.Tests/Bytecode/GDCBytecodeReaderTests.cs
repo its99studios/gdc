@@ -80,7 +80,6 @@ public class GDCBytecodeReaderTests
 		new GDCBytecodeWriter().Write(
 			stream,
 			"Alex",
-			"Alex",
 			[new GDCBytecodeDialogue([choice, new GDCEndInstruction()])],
 			1);
 		stream.Position = 0;
