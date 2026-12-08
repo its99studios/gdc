@@ -89,7 +89,8 @@ public sealed class GDCBytecodeLowererTests
 		GDCBytecodeLoweringResult result = new GDCBytecodeLowerer().Lower(file);
 
 		Assert.True(result.is_valid);
-		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(Assert.Single(result.dialogues[0].instructions));
+		Assert.Equal(2, result.dialogues[0].instructions.Count);
+		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(result.dialogues[0].instructions[0]);
 		Assert.Equal(2, choice.options.Count);
 		Assert.IsType<GDCSayInstruction>(choice.options[0].instructions[0]);
 		GDCChoiceInstruction nested = Assert.IsType<GDCChoiceInstruction>(choice.options[0].instructions[1]);
