@@ -10,11 +10,13 @@ public class GDCDialogueDirectoryTests
 	{
 		GDCDialogueDirectory directory = new();
 
-		GDCDialogueDirectory.GDCDialogueDirectoryEntry first = directory.Add(0, 12);
-		GDCDialogueDirectory.GDCDialogueDirectoryEntry second = directory.Add(12, 25);
+		GDCDialogueDirectory.GDCDialogueDirectoryEntry first = directory.Add(3, 0, 12);
+		GDCDialogueDirectory.GDCDialogueDirectoryEntry second = directory.Add(4, 12, 25);
 
 		Assert.Equal(0UL, first.dialogueId);
+		Assert.Equal(3UL, first.dialogueIdentifierStringIndex);
 		Assert.Equal(1UL, second.dialogueId);
+		Assert.Equal(4UL, second.dialogueIdentifierStringIndex);
 		Assert.Equal(2, directory.count);
 	}
 
@@ -22,8 +24,8 @@ public class GDCDialogueDirectoryTests
 	public void Write_UsesUnsignedLeb128ForEachEntryField()
 	{
 		GDCDialogueDirectory directory = new();
-		directory.Add(0, 12);
-		directory.Add(12, 300);
+		directory.Add(0, 0, 12);
+		directory.Add(0, 12, 300);
 
 		using MemoryStream stream = new();
 		using BinaryWriter writer = new(stream);
@@ -42,8 +44,8 @@ public class GDCDialogueDirectoryTests
 	public void Write_ThenRead_ReturnsOriginalEntries(ulong firstOffset, ulong firstLength, ulong secondLength)
 	{
 		GDCDialogueDirectory directory = new();
-		directory.Add(firstOffset, firstLength);
-		directory.Add(128, secondLength);
+		directory.Add(5, firstOffset, firstLength);
+		directory.Add(6, 128, secondLength);
 
 		using MemoryStream stream = new();
 		using BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true);
@@ -57,10 +59,11 @@ public class GDCDialogueDirectoryTests
 
 		Assert.Equal(2, result.count);
 		Assert.Equal(0UL, result.entries[0].dialogueId);
+		Assert.Equal(5UL, result.entries[0].dialogueIdentifierStringIndex);
 		Assert.Equal(firstOffset, result.entries[0].instructionOffset);
 		Assert.Equal(firstLength, result.entries[0].instructionLength);
 		Assert.Equal(1UL, result.entries[1].dialogueId);
-		Assert.Equal(0UL, result.entries[1].dialogueIdentifierStringIndex);
+		Assert.Equal(6UL, result.entries[1].dialogueIdentifierStringIndex);
 		Assert.Equal(128UL, result.entries[1].instructionOffset);
 		Assert.Equal(secondLength, result.entries[1].instructionLength);
 	}
@@ -68,7 +71,7 @@ public class GDCDialogueDirectoryTests
 	[Fact]
 	public void Read_WhenIdsAreNotSequential_ThrowsInvalidDataException()
 	{
-		using MemoryStream stream = new([0x01, 0x00, 0x00]);
+		using MemoryStream stream = new([0x01, 0x00, 0x00, 0x00]);
 		using BinaryReader reader = new(stream);
 
 		Assert.Throws<InvalidDataException>(() => GDCDialogueDirectory.Read(reader, 1));
@@ -77,7 +80,7 @@ public class GDCDialogueDirectoryTests
 	[Fact]
 	public void Read_WhenDirectoryIsIncomplete_ThrowsEndOfStreamException()
 	{
-		using MemoryStream stream = new([0x00, 0x00]);
+		using MemoryStream stream = new([0x00, 0x00, 0x00]);
 		using BinaryReader reader = new(stream);
 
 		Assert.Throws<EndOfStreamException>(() => GDCDialogueDirectory.Read(reader, 1));
