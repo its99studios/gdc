@@ -20,7 +20,7 @@ public sealed class GDCBytecodeLowerer
 				dialogue.instructions,
 				nested: false);
 
-			dialogues.Add(new GDCBytecodeDialogue(instructions));
+			dialogues.Add(new GDCBytecodeDialogue(instructions, dialogue.identifier));
 		}
 
 		return new GDCBytecodeLoweringResult(dialogues, _diagnostics);
