@@ -22,6 +22,10 @@ public class GDCBytecodeWriter
 
 		GDCStringTable stringTable = new();
 		ulong characterNameStringIndex = stringTable.Add(GDCStringTable.CHARACTER_NAME, characterName);
+		List<ulong> dialogueIdentifierStringIndices = dialogueList
+			.Select(dialogue => stringTable.Add(GDCStringTable.DIALOGUE_IDENTIFIER, dialogue.identifier))
+			.ToList();
+
 		GDCInstructionWriter instructionWriter = new();
 		List<byte[]> instructionData = [];
 
@@ -40,9 +44,10 @@ public class GDCBytecodeWriter
 		ulong totalInstructionDataLength = 0;
 		GDCDialogueDirectory directory = new();
 
-		foreach (byte[] data in instructionData)
+		for (int i = 0; i < instructionData.Count; i++)
 		{
-			directory.Add(totalInstructionDataLength, (ulong)data.Length);
+			byte[] data = instructionData[i];
+			directory.Add(dialogueIdentifierStringIndices[i], totalInstructionDataLength, (ulong)data.Length);
 			totalInstructionDataLength = checked(totalInstructionDataLength + (ulong)data.Length);
 		}
 
