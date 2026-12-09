@@ -2,7 +2,6 @@ namespace GDC.Core.Bytecode;
 
 public class GDCBytecodeReader
 {
-
 	public GDCBytecodeFile Read(Stream stream)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
@@ -59,6 +58,17 @@ public class GDCBytecodeReader
 
 		foreach (GDCDialogueDirectory.GDCDialogueDirectoryEntry entry in directory.entries)
 		{
+			if (entry.dialogueIdentifierStringIndex >= (ulong)stringTable.count)
+				throw new InvalidDataException("A dialogue identifier string index is outside the string table.");
+
+			if (stringTable.GetStringType(entry.dialogueIdentifierStringIndex) != GDCStringTable.DIALOGUE_IDENTIFIER)
+				throw new InvalidDataException("A dialogue identifier index does not reference a dialogue identifier.");
+
+			string dialogueIdentifier = stringTable.Get(entry.dialogueIdentifierStringIndex);
+
+			if (string.IsNullOrWhiteSpace(dialogueIdentifier))
+				throw new InvalidDataException("Dialogue identifiers cannot be empty.");
+
 			if (entry.instructionOffset != expectedOffset)
 				throw new InvalidDataException("Dialogue instruction ranges must be contiguous and in declaration order.");
 
@@ -97,7 +107,7 @@ public class GDCBytecodeReader
 				throw new InvalidDataException("An End instruction cannot appear before the end of a dialogue.");
 			}
 
-			dialogues.Add(new GDCBytecodeDialogue(instructions));
+			dialogues.Add(new GDCBytecodeDialogue(instructions, dialogueIdentifier));
 			expectedOffset = endOffset;
 		}
 
