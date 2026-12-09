@@ -23,7 +23,9 @@ public class GDCBytecodeWriter
 		GDCStringTable stringTable = new();
 		ulong characterNameStringIndex = stringTable.Add(GDCStringTable.CHARACTER_NAME, characterName);
 		List<ulong> dialogueIdentifierStringIndices = dialogueList
-			.Select(dialogue => stringTable.Add(GDCStringTable.DIALOGUE_IDENTIFIER, dialogue.identifier))
+			.Select((dialogue, index) => stringTable.Add(
+				GDCStringTable.DIALOGUE_IDENTIFIER,
+				string.IsNullOrWhiteSpace(dialogue.identifier) ? $"dialogue_{index}" : dialogue.identifier))
 			.ToList();
 
 		GDCInstructionWriter instructionWriter = new();
