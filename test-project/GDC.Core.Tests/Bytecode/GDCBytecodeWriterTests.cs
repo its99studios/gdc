@@ -59,6 +59,7 @@ public class GDCBytecodeWriterTests
 
 		GDCDialogueDirectory.GDCDialogueDirectoryEntry entry = Assert.Single(directory.entries);
 		Assert.Equal(0UL, entry.dialogueId);
+		Assert.Equal(1UL, entry.dialogueIdentifierStringIndex);
 		Assert.Equal(0UL, entry.instructionOffset);
 		Assert.Equal(4UL, entry.instructionLength);
 
@@ -100,6 +101,7 @@ public class GDCBytecodeWriterTests
 			entry =>
 			{
 				Assert.Equal(1UL, entry.dialogueId);
+				Assert.Equal(1UL, entry.dialogueIdentifierStringIndex);
 				Assert.Equal(1UL, entry.instructionOffset);
 				Assert.Equal(4UL, entry.instructionLength);
 			});
@@ -186,7 +188,7 @@ public class GDCBytecodeWriterTests
 		using MemoryStream stream = new();
 
 		Assert.Throws<ArgumentNullException>(() =>
-			new GDCBytecodeWriter().Write(stream, "Alex", null!, 1));
+			new GDCBytecodeWriter().Write(stream, "Alex", null!, GDCBytecodeVersion.CURRENT));
 	}
 
 	[Fact]
