@@ -31,7 +31,7 @@ public class GDCDialogueDirectoryTests
 		directory.Write(writer);
 
 		Assert.Equal(
-			new byte[] { 0x00, 0x00, 0x0C, 0x01, 0x0C, 0xAC, 0x02 },
+			new byte[] { 0x00, 0x00, 0x00, 0x0C, 0x01, 0x00, 0x0C, 0xAC, 0x02 },
 			stream.ToArray());
 	}
 
@@ -60,6 +60,7 @@ public class GDCDialogueDirectoryTests
 		Assert.Equal(firstOffset, result.entries[0].instructionOffset);
 		Assert.Equal(firstLength, result.entries[0].instructionLength);
 		Assert.Equal(1UL, result.entries[1].dialogueId);
+		Assert.Equal(0UL, result.entries[1].dialogueIdentifierStringIndex);
 		Assert.Equal(128UL, result.entries[1].instructionOffset);
 		Assert.Equal(secondLength, result.entries[1].instructionLength);
 	}
