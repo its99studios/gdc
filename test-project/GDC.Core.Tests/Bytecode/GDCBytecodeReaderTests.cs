@@ -81,7 +81,7 @@ public class GDCBytecodeReaderTests
 			stream,
 			"Alex",
 			[new GDCBytecodeDialogue([choice, new GDCEndInstruction()])],
-			1);
+			GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
 
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
@@ -246,8 +246,8 @@ public class GDCBytecodeReaderTests
 	public void Read_OverlappingDialogueRanges_ThrowsInvalidDataException()
 	{
 		byte[] bytes = CreateTwoDialogueFile();
-		// Header (16), metadata (3), first directory entry (3), then the
-		// second entry's ID. Its offset is the next byte.
+		// Header (16), metadata (3), and two four-byte directory entries.
+		// The second entry begins at byte 23: ID, name index, offset, length.
 		bytes[23] = 0x00;
 		using MemoryStream stream = new(bytes);
 
@@ -258,7 +258,7 @@ public class GDCBytecodeReaderTests
 	public void Read_GappedDialogueRanges_ThrowsInvalidDataException()
 	{
 		byte[] bytes = CreateTwoDialogueFile();
-		bytes[23] = 0x02;
+		bytes[25] = 0x02;
 		using MemoryStream stream = new(bytes);
 
 		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
@@ -269,7 +269,7 @@ public class GDCBytecodeReaderTests
 	{
 		byte[] bytes = CreateTwoDialogueFile();
 		// The second dialogue begins at offset 1; increase its length from 1 to 2.
-		bytes[24] = 0x02;
+		bytes[26] = 0x02;
 		using MemoryStream stream = new(bytes);
 
 		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
@@ -320,7 +320,7 @@ public class GDCBytecodeReaderTests
 	public void Read_EmptyDialogue_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new();
-		byte[] payload = [0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x41];
+		byte[] payload = [0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x02, 0x01, 0x01, 0x41, 0x03, 0x05, 0x73, 0x74, 0x61, 0x72, 0x74];
 
 		using (BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
 		{
