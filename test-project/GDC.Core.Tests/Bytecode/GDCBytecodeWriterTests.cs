@@ -68,7 +68,7 @@ public class GDCBytecodeWriterTests
 		Assert.Equal(GDCStringTable.CHARACTER_NAME, stringTable.GetStringType(0));
 
 		Assert.Equal((byte)GDCOpcode.Say, reader.ReadByte());
-		Assert.Equal(0x01, reader.ReadByte());
+		Assert.Equal(0x02, reader.ReadByte());
 		Assert.Equal(0x00, reader.ReadByte());
 		Assert.Equal((byte)GDCOpcode.End, reader.ReadByte());
 		Assert.Equal(stream.Length, stream.Position);
@@ -101,7 +101,7 @@ public class GDCBytecodeWriterTests
 			entry =>
 			{
 				Assert.Equal(1UL, entry.dialogueId);
-				Assert.Equal(1UL, entry.dialogueIdentifierStringIndex);
+				Assert.Equal(2UL, entry.dialogueIdentifierStringIndex);
 				Assert.Equal(1UL, entry.instructionOffset);
 				Assert.Equal(4UL, entry.instructionLength);
 			});
