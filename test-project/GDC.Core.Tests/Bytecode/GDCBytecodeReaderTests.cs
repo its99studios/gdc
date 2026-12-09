@@ -56,7 +56,7 @@ public class GDCBytecodeReaderTests
 			new GDCSayInstruction("Second"),
 			new GDCEndInstruction()
 		]);
-		new GDCBytecodeWriter().Write(stream, "Alex", [first, second], 1);
+		new GDCBytecodeWriter().Write(stream, "Alex", [first, second], GDCBytecodeVersion.CURRENT);
 		stream.Position = 0;
 
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
@@ -223,7 +223,7 @@ public class GDCBytecodeReaderTests
 	public void Read_TruncatedPayload_ThrowsEndOfStreamException()
 	{
 		using MemoryStream source = new();
-		new GDCBytecodeWriter().Write(source, "Alex", [], 1);
+		new GDCBytecodeWriter().Write(source, "Alex", [], GDCBytecodeVersion.CURRENT);
 		byte[] bytes = source.ToArray()[..^1];
 		using MemoryStream stream = new(bytes);
 
@@ -234,7 +234,7 @@ public class GDCBytecodeReaderTests
 	public void Read_TrailingFileData_ThrowsInvalidDataException()
 	{
 		using MemoryStream source = new();
-		new GDCBytecodeWriter().Write(source, "Alex", [], 1);
+		new GDCBytecodeWriter().Write(source, "Alex", [], GDCBytecodeVersion.CURRENT);
 		byte[] bytes = [.. source.ToArray(), 0xFF];
 		using MemoryStream stream = new(bytes);
 
@@ -324,7 +324,7 @@ public class GDCBytecodeReaderTests
 
 		using (BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
 		{
-			new GDCBytecodeHeader(1, payload.Length).Write(writer);
+			new GDCBytecodeHeader(GDCBytecodeVersion.CURRENT, payload.Length).Write(writer);
 			writer.Write(payload);
 		}
 
@@ -342,7 +342,7 @@ public class GDCBytecodeReaderTests
 			new GDCSayInstruction("Before"),
 			new GDCEndInstruction()
 		]);
-		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], 1);
+		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT);
 
 		byte[] bytes = stream.ToArray();
 		// The dialogue's first opcode is at the final byte of the header plus
