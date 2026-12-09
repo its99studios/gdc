@@ -6,5 +6,6 @@ namespace GDC.Core.Bytecode;
 public static class GDCBytecodeVersion
 {
 	public const int V1 = 1;
-	public const int CURRENT = V1;
+	public const int V2 = 2;
+	public const int CURRENT = V2;
 }
