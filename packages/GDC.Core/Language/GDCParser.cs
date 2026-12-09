@@ -156,11 +156,11 @@ public sealed class GDCParser
 			else if (MatchKeyword("extends"))
 			{
 				List<string> parents = [];
-				GDCToken? first = ConsumeName("Expected at least one parent dialogue identifier.");
+				GDCToken? first = ConsumeName("Expected at least one parent character name.");
 				if (first is not null) parents.Add(first.lexeme);
 				while (Match(GDCTokenType.COMMA))
 				{
-					GDCToken? parent = ConsumeName("Expected a parent identifier after ','.");
+					GDCToken? parent = ConsumeName("Expected a parent character name after ','.");
 					if (parent is not null) parents.Add(parent.lexeme);
 				}
 				if (parents.Count > 0) instructions.Add(new GDCExtendsSyntax(parents, Location(token)));
