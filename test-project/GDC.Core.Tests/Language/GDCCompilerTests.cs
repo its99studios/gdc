@@ -32,6 +32,7 @@ dialogue greeting:
 
 		Assert.Equal("Player", file.characterName);
 		GDCBytecodeDialogue dialogue = Assert.Single(file.dialogues);
+		Assert.Equal("greeting", dialogue.identifier);
 		Assert.IsType<GDCSayInstruction>(dialogue.instructions[0]);
 		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(dialogue.instructions[1]);
 		Assert.Equal(2, choice.options.Count);
@@ -131,6 +132,8 @@ dialogue ending:
 
 		Assert.Equal("Player", file.characterName);
 		Assert.Equal(4, file.dialogues.Count);
+		Assert.Equal(new[] { "base", "secondary", "start", "ending" },
+			file.dialogues.Select(dialogue => dialogue.identifier));
 
 		GDCBytecodeDialogue start = file.dialogues[2];
 		Assert.Equal(new[] { "BaseCharacter", "SecondaryCharacter" },
