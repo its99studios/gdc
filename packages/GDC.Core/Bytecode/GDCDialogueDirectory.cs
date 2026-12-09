@@ -7,12 +7,22 @@ public class GDCDialogueDirectory
 	public int count => _entries.Count;
 	public IReadOnlyList<GDCDialogueDirectoryEntry> entries => _entries;
 
-	public GDCDialogueDirectoryEntry Add(ulong instructionOffset, ulong instructionLength)
+	public GDCDialogueDirectoryEntry Add(
+		ulong dialogueIdentifierStringIndex,
+		ulong instructionOffset,
+		ulong instructionLength)
 	{
-		GDCDialogueDirectoryEntry entry = new((ulong)_entries.Count, instructionOffset, instructionLength);
+		GDCDialogueDirectoryEntry entry = new(
+			(ulong)_entries.Count,
+			dialogueIdentifierStringIndex,
+			instructionOffset,
+			instructionLength);
 		_entries.Add(entry);
 		return entry;
 	}
+
+	public GDCDialogueDirectoryEntry Add(ulong instructionOffset, ulong instructionLength) =>
+		Add(0, instructionOffset, instructionLength);
 
 	public void Write(BinaryWriter writer)
 	{
@@ -34,13 +44,14 @@ public class GDCDialogueDirectory
 		for (ulong i = 0; i < dialogueCount; i++)
 		{
 			ulong dialogueId = LEB128.ReadUnsigned(reader);
+			ulong dialogueIdentifierStringIndex = LEB128.ReadUnsigned(reader);
 			ulong instructionOffset = LEB128.ReadUnsigned(reader);
 			ulong instructionLength = LEB128.ReadUnsigned(reader);
 
 			if (dialogueId != i)
 				throw new InvalidDataException("Dialogue directory IDs must be sequential and in declaration order.");
 
-			directory.Add(instructionOffset, instructionLength);
+			directory.Add(dialogueIdentifierStringIndex, instructionOffset, instructionLength);
 		}
 
 		return directory;
@@ -49,12 +60,18 @@ public class GDCDialogueDirectory
 	public sealed class GDCDialogueDirectoryEntry
 	{
 		public ulong dialogueId { get; }
+		public ulong dialogueIdentifierStringIndex { get; }
 		public ulong instructionOffset { get; }
 		public ulong instructionLength { get; }
 
-		internal GDCDialogueDirectoryEntry(ulong dialogueId, ulong instructionOffset, ulong instructionLength)
+		internal GDCDialogueDirectoryEntry(
+			ulong dialogueId,
+			ulong dialogueIdentifierStringIndex,
+			ulong instructionOffset,
+			ulong instructionLength)
 		{
 			this.dialogueId = dialogueId;
+			this.dialogueIdentifierStringIndex = dialogueIdentifierStringIndex;
 			this.instructionOffset = instructionOffset;
 			this.instructionLength = instructionLength;
 		}
@@ -62,6 +79,7 @@ public class GDCDialogueDirectory
 		internal void Write(BinaryWriter writer)
 		{
 			LEB128.WriteUnsigned(writer, dialogueId);
+			LEB128.WriteUnsigned(writer, dialogueIdentifierStringIndex);
 			LEB128.WriteUnsigned(writer, instructionOffset);
 			LEB128.WriteUnsigned(writer, instructionLength);
 		}
