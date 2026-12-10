@@ -34,8 +34,10 @@ public sealed class GDCParserTests
 			"character Player\ndialogue greeting:\n\twait 3pf\n\tend\n");
 
 		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
-		GDCWaitSyntax wait = Assert.IsType<GDCWaitSyntax>(
-			Assert.Single(result.file!.dialogues[0].instructions));
+		IReadOnlyList<GDCInstructionSyntax> instructions = result.file!.dialogues[0].instructions;
+		GDCWaitSyntax wait = Assert.IsType<GDCWaitSyntax>(instructions[0]);
+		Assert.IsType<GDCEndSyntax>(instructions[1]);
+		Assert.Equal(2, instructions.Count);
 		Assert.Equal(GDCWaitUnitSyntax.PHYSICS_FRAMES, wait.unit);
 		Assert.Equal(3, wait.duration);
 	}
