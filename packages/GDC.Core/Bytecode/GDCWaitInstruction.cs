@@ -17,8 +17,16 @@ public class GDCWaitInstruction : GDCInstruction
 	}
 
 	public GDCWaitInstruction(uint frames)
+		: this(frames, GDCWaitUnit.Frames)
 	{
-		unit = GDCWaitUnit.Frames;
+	}
+
+	public GDCWaitInstruction(uint frames, GDCWaitUnit unit)
+	{
+		if (unit is not (GDCWaitUnit.Frames or GDCWaitUnit.PhysicsFrames))
+			throw new ArgumentOutOfRangeException(nameof(unit));
+
+		this.unit = unit;
 		seconds = 0.0f;
 		this.frames = frames;
 	}
