@@ -160,6 +160,7 @@ public class GDCInstructionWriter
 				break;
 
 			case GDCWaitUnit.Frames:
+			case GDCWaitUnit.PhysicsFrames:
 				writer.Write(instruction.frames);
 				break;
 
