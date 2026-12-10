@@ -160,6 +160,27 @@ public class GDCInstructionWriterTests
 	}
 
 	[Fact]
+	public void Write_WaitPhysicsFramesInstruction_WritesUInt32Duration()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCInstructionWriter instructionWriter = new();
+		GDCStringTable stringTable = new();
+
+		instructionWriter.Write(
+			binaryWriter,
+			new GDCWaitInstruction(3u, GDCWaitUnit.PhysicsFrames),
+			stringTable);
+
+		byte[] expected = [
+			(byte)GDCOpcode.Wait,
+			(byte)GDCWaitUnit.PhysicsFrames,
+			.. BitConverter.GetBytes(3u)
+		];
+		Assert.Equal(expected, stream.ToArray());
+	}
+
+	[Fact]
 	public void Write_WaitZeroFramesInstruction_WritesZeroDuration()
 	{
 		using MemoryStream stream = new();
