@@ -24,16 +24,17 @@ public sealed class GDCBytecodeLowererTests
 					new GDCEventSyntax("door_opened", _location),
 					new GDCSwitchSyntax("next", _location),
 					new GDCEndSyntax(_location)
-				], _location),
+				], _location, "Narrator"),
 				new GDCDialogueSyntax("next", [new GDCEndSyntax(_location)], _location)
 			],
-			_location);
+			_location,
+			["base", "shared"]);
 
 		GDCBytecodeLoweringResult result = new GDCBytecodeLowerer().Lower(file);
 
 		Assert.True(result.is_valid);
 		Assert.Equal(2, result.dialogues.Count);
-		Assert.Equal(new[] { "base", "shared" }, result.parents);
+		Assert.Equal("Narrator", result.dialogues[0].speakerOverride);
 		GDCInstruction[] instructions = result.dialogues[0].instructions.ToArray();
 		Assert.Collection(instructions,
 			instruction =>
