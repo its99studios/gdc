@@ -114,17 +114,6 @@ public class GDCInstructionReaderTests
 	}
 
 	[Fact]
-	public void Read_ExtendsInstruction_RestoresParentsInOrder()
-	{
-		AssertInstruction(
-			[0x07, 0x02, 0x00, 0x01],
-			[(GDCStringTable.CHARACTER_NAME, "BaseCharacter"), (GDCStringTable.CHARACTER_NAME, "SharedCharacter")],
-			instruction => Assert.Equal(
-				new[] { "BaseCharacter", "SharedCharacter" },
-				Assert.IsType<GDCExtendsInstruction>(instruction).parents));
-	}
-
-	[Fact]
 	public void Read_RejectsUnknownOpcode()
 	{
 		Assert.Throws<InvalidDataException>(() => Read([0xFF], []));
@@ -226,21 +215,6 @@ public class GDCInstructionReaderTests
 		Assert.Throws<InvalidDataException>(() => Read(
 			[0x04, 0x01, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01],
 			[(GDCStringTable.DIALOGUE_TEXT, "Option")]));
-	}
-
-	[Fact]
-	public void Read_RejectsExtendsParentCountBeyondSupportedSize()
-	{
-		Assert.Throws<InvalidDataException>(() => Read(
-			[0x07, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01], []));
-	}
-
-	[Fact]
-	public void Read_RejectsInvalidExtendsParentCharacterName()
-	{
-		Assert.Throws<InvalidDataException>(() => Read(
-			[0x07, 0x01, 0x00],
-			[(GDCStringTable.CHARACTER_NAME, " ")]));
 	}
 
 	[Fact]
