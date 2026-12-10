@@ -64,6 +64,26 @@ public sealed class GDCBytecodeLowererTests
 	}
 
 	[Fact]
+	public void Lower_MapsPhysicsFrameWait()
+	{
+		GDCFileSyntax file = new("Player",
+		[
+			new GDCDialogueSyntax("start",
+			[
+				new GDCWaitSyntax(3, GDCWaitUnitSyntax.PHYSICS_FRAMES, _location)
+			], _location)
+		], _location);
+
+		GDCBytecodeLoweringResult result = new GDCBytecodeLowerer().Lower(file);
+
+		Assert.True(result.is_valid);
+		GDCWaitInstruction wait = Assert.IsType<GDCWaitInstruction>(
+			Assert.Single(result.dialogues[0].instructions));
+		Assert.Equal(GDCWaitUnit.PhysicsFrames, wait.unit);
+		Assert.Equal(3u, wait.frames);
+	}
+
+	[Fact]
 	public void Lower_MapsNestedChoicesRecursively()
 	{
 		GDCFileSyntax file = new("Player",
