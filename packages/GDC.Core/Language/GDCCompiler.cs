@@ -1,10 +1,16 @@
 using GDC.Core.Bytecode;
 using GDC.Core.Language.Syntax;
+using GDC.Core.Versioning;
 
 namespace GDC.Core.Language;
 
 public sealed class GDCCompiler
 {
+	/// <summary>
+	/// Gets the GDC language specification version implemented by this compiler.
+	/// </summary>
+	public SemVer languageVersion => GDCLanguageVersion.current;
+
 	public GDCCompilationResult Compile(string source)
 	{
 		ArgumentNullException.ThrowIfNull(source);
