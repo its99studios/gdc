@@ -32,7 +32,9 @@ dialogue greeting as Narrator:
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
 
 		Assert.Equal("Player", file.characterName);
+		Assert.Equal(new[] { "BaseCharacter", "SecondaryCharacter" }, file.parents);
 		GDCBytecodeDialogue dialogue = Assert.Single(file.dialogues);
+		Assert.Equal("Narrator", dialogue.speakerOverride);
 		Assert.Equal("greeting", dialogue.identifier);
 		Assert.IsType<GDCSayInstruction>(dialogue.instructions[0]);
 		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(dialogue.instructions[1]);
