@@ -67,7 +67,8 @@ public sealed class GDCCompiler
 			stream,
 			file.characterName,
 			loweringResult.dialogues,
-			GDCBytecodeVersion.CURRENT);
+			GDCBytecodeVersion.CURRENT,
+			file.parents);
 
 		return new GDCCompilationResult(stream.ToArray(), diagnostics);
 	}
