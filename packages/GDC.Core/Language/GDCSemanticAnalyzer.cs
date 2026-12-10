@@ -19,36 +19,27 @@ public sealed class GDCSemanticAnalyzer
 				Report("SEM001", $"Dialogue '{dialogue.identifier}' is declared more than once.", dialogue.location);
 		}
 
+		HashSet<string> parentNames = new(StringComparer.Ordinal);
+		foreach (string parent in file.parents)
+		{
+			if (!parentNames.Add(parent))
+				Report("SEM002", $"Character '{file.characterName}' extends '{parent}' more than once.", file.location);
+			if (parent == file.characterName)
+				Report("SEM003", $"Character '{file.characterName}' cannot extend itself.", file.location);
+		}
+
 		foreach (GDCDialogueSyntax dialogue in file.dialogues)
-			AnalyzeInstructions(file.characterName, dialogue.identifier, dialogue.instructions);
+			AnalyzeInstructions(dialogue.instructions);
 
 		return new GDCSemanticResult(_diagnostics);
 	}
 
-	private void AnalyzeInstructions(
-		string currentCharacter,
-		string currentDialogue,
-		IEnumerable<GDCInstructionSyntax> instructions)
+	private void AnalyzeInstructions(IEnumerable<GDCInstructionSyntax> instructions)
 	{
-		HashSet<string> parents = new(StringComparer.Ordinal);
 		foreach (GDCInstructionSyntax instruction in instructions)
 		{
 			switch (instruction)
 			{
-				case GDCExtendsSyntax extends:
-					foreach (string parent in extends.parentIdentifiers)
-					{
-						if (!parents.Add(parent))
-						{
-							Report("SEM002", $"Character '{currentCharacter}' extends '{parent}' more than once in dialogue '{currentDialogue}'.", extends.location);
-							continue;
-						}
-
-						if (parent == currentCharacter)
-							Report("SEM003", $"Character '{currentCharacter}' cannot extend itself.", extends.location);
-					}
-					break;
-
 				case GDCSwitchSyntax change:
 					if (!_dialogues.ContainsKey(change.dialogueIdentifier))
 						Report("SEM005", $"Switch target dialogue '{change.dialogueIdentifier}' does not exist.", change.location);
@@ -56,7 +47,7 @@ public sealed class GDCSemanticAnalyzer
 
 				case GDCChoiceSyntax choice:
 					foreach (GDCChoiceOptionSyntax option in choice.options)
-						AnalyzeInstructions(currentCharacter, currentDialogue, option.instructions);
+						AnalyzeInstructions(option.instructions);
 					break;
 			}
 		}
