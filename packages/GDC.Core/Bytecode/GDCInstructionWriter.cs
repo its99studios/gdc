@@ -128,24 +128,6 @@ public class GDCInstructionWriter
 		LEB128.WriteUnsigned(writer, dialogueIndex);
 	}
 
-	private static void WriteExtends(
-		BinaryWriter writer,
-		GDCExtendsInstruction instruction,
-		GDCStringTable stringTable)
-	{
-		writer.Write((byte)GDCOpcode.Extends);
-		LEB128.WriteUnsigned(writer, (ulong)instruction.parents.Count);
-
-		foreach (string parent in instruction.parents)
-		{
-			ulong parentIndex = stringTable.Add(
-				GDCStringTable.CHARACTER_NAME,
-				parent);
-
-			LEB128.WriteUnsigned(writer, parentIndex);
-		}
-	}
-
 	private void WriteChoice(
 		BinaryWriter writer,
 		GDCChoiceInstruction instruction,
