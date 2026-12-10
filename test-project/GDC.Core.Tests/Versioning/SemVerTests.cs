@@ -1,3 +1,4 @@
+using Xunit;
 using GDC.Core.Versioning;
 
 namespace GDC.Core.Tests.Versioning;
