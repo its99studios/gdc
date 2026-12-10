@@ -23,7 +23,6 @@ public sealed class GDCBytecodeLowererTests
 					new GDCWaitSyntax(12, GDCWaitUnitSyntax.FRAMES, _location),
 					new GDCEventSyntax("door_opened", _location),
 					new GDCSwitchSyntax("next", _location),
-					new GDCExtendsSyntax(["base", "shared"], _location),
 					new GDCEndSyntax(_location)
 				], _location),
 				new GDCDialogueSyntax("next", [new GDCEndSyntax(_location)], _location)
@@ -34,6 +33,7 @@ public sealed class GDCBytecodeLowererTests
 
 		Assert.True(result.is_valid);
 		Assert.Equal(2, result.dialogues.Count);
+		Assert.Equal(new[] { "base", "shared" }, result.parents);
 		GDCInstruction[] instructions = result.dialogues[0].instructions.ToArray();
 		Assert.Collection(instructions,
 			instruction =>
@@ -59,7 +59,6 @@ public sealed class GDCBytecodeLowererTests
 			},
 			instruction => Assert.Equal("door_opened", Assert.IsType<GDCEventInstruction>(instruction).identifier),
 			instruction => Assert.Equal("next", Assert.IsType<GDCSwitchInstruction>(instruction).dialogue_identifier),
-			instruction => Assert.Equal(["base", "shared"], Assert.IsType<GDCExtendsInstruction>(instruction).parents),
 			instruction => Assert.IsType<GDCEndInstruction>(instruction));
 	}
 
