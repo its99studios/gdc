@@ -72,7 +72,7 @@ public class GDCDialogueDirectoryTests
 	[Fact]
 	public void Read_WhenIdsAreNotSequential_ThrowsInvalidDataException()
 	{
-		using MemoryStream stream = new([0x01, 0x00, 0x00, 0x00]);
+		using MemoryStream stream = new([0x01, 0x00, 0x00, 0x00, 0x00]);
 		using BinaryReader reader = new(stream);
 
 		Assert.Throws<InvalidDataException>(() => GDCDialogueDirectory.Read(reader, 1));
