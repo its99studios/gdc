@@ -28,7 +28,7 @@ public class GDCBytecodeReaderTests
 		[
 			new GDCSayInstruction("Hello"),
 			new GDCEndInstruction()
-		], "start", "An arbitrary speaker name");
+		], "greeting", "An arbitrary speaker name");
 		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT, ["BaseDialogue", "SharedDialogue"]);
 		// The dialogue-level override is independent of character identity.
 		// It deliberately stores an arbitrary display name.
@@ -37,7 +37,10 @@ public class GDCBytecodeReaderTests
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
 
 		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
+		Assert.Equal(new[] { "BaseDialogue", "SharedDialogue" }, file.parents);
 		GDCBytecodeDialogue result = Assert.Single(file.dialogues);
+		Assert.Equal("greeting", result.identifier);
+		Assert.Equal("An arbitrary speaker name", result.speakerOverride);
 		Assert.Collection(
 			result.instructions,
 			instruction =>
@@ -120,17 +123,17 @@ public class GDCBytecodeReaderTests
 			new GDCEventInstruction("OpenDoor"),
 			new GDCSwitchInstruction("NextDialogue"),
 			new GDCEndInstruction()
-		]);
+		], "all_instructions", "Any arbitrary display name");
 
-		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT);
+		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT, ["BaseDialogue", "SharedDialogue"]);
 		stream.Position = 0;
 
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
 
 		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
-		GDCBytecodeDialogue result = Assert.Single(file.dialogues);
 		Assert.Equal(new[] { "BaseDialogue", "SharedDialogue" }, file.parents);
-		Assert.Equal("An arbitrary speaker name", result.speakerOverride);
+		GDCBytecodeDialogue result = Assert.Single(file.dialogues);
+		Assert.Equal("Any arbitrary display name", result.speakerOverride);
 		Assert.Collection(
 			result.instructions,
 			instruction => Assert.Equal(
@@ -246,9 +249,8 @@ public class GDCBytecodeReaderTests
 	public void Read_OverlappingDialogueRanges_ThrowsInvalidDataException()
 	{
 		byte[] bytes = CreateTwoDialogueFile();
-		// Header (16), metadata (3), and two four-byte directory entries.
-		// The second entry begins at byte 23: ID, name index, offset, length.
-		bytes[23] = 0x00;
+		// The second entry's instruction offset is at byte 28.
+		bytes[28] = 0x00;
 		using MemoryStream stream = new(bytes);
 
 		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
@@ -258,7 +260,7 @@ public class GDCBytecodeReaderTests
 	public void Read_GappedDialogueRanges_ThrowsInvalidDataException()
 	{
 		byte[] bytes = CreateTwoDialogueFile();
-		bytes[25] = 0x02;
+		bytes[28] = 0x02;
 		using MemoryStream stream = new(bytes);
 
 		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
@@ -269,7 +271,7 @@ public class GDCBytecodeReaderTests
 	{
 		byte[] bytes = CreateTwoDialogueFile();
 		// The second dialogue begins at offset 1; increase its length from 1 to 2.
-		bytes[26] = 0x02;
+		bytes[29] = 0x02;
 		using MemoryStream stream = new(bytes);
 
 		Assert.Throws<InvalidDataException>(() => new GDCBytecodeReader().Read(stream));
@@ -320,7 +322,7 @@ public class GDCBytecodeReaderTests
 	public void Read_EmptyDialogue_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new();
-		byte[] payload = [0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x02, 0x01, 0x01, 0x41, 0x03, 0x05, 0x73, 0x74, 0x61, 0x72, 0x74];
+		byte[] payload = [0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x02, 0x01, 0x01, 0x41, 0x03, 0x05, 0x73, 0x74, 0x61, 0x72, 0x74];
 
 		using (BinaryWriter writer = new(stream, System.Text.Encoding.UTF8, leaveOpen: true))
 		{
