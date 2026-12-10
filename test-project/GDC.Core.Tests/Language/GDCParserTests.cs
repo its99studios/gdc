@@ -28,6 +28,19 @@ public sealed class GDCParserTests
 	}
 
 	[Fact]
+	public void ParsesPhysicsFrameWait()
+	{
+		GDCParseResult result = new GDCParser().Parse(
+			"character Player\\ndialogue greeting:\\n\\twait 3pf\\n\\tend\\n");
+
+		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
+		GDCWaitSyntax wait = Assert.IsType<GDCWaitSyntax>(
+			Assert.Single(result.file!.dialogues[0].instructions));
+		Assert.Equal(GDCWaitUnitSyntax.PHYSICS_FRAMES, wait.unit);
+		Assert.Equal(3, wait.duration);
+	}
+
+	[Fact]
 	public void ParsesSpeakerPrefixedSay()
 	{
 		GDCParseResult result = new GDCParser().Parse(
