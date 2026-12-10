@@ -11,6 +11,7 @@ public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersi
 	private static readonly bool _isDevBuild = ReadDevBuildStatus();
 
 	public bool isDevBuild => _isDevBuild;
+	public SemVer semVer => new(major, minor, patch, isDevBuild ? "dev" : null);
 
 	private static bool ReadDevBuildStatus()
 	{
@@ -26,14 +27,13 @@ public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersi
 
 		return result;
 	}
+
 	public GDCVersion(int major, int minor, int patch)
 	{
 		if (major < 0)
 			throw new ArgumentOutOfRangeException(nameof(major));
-
 		if (minor < 0)
 			throw new ArgumentOutOfRangeException(nameof(minor));
-
 		if (patch < 0)
 			throw new ArgumentOutOfRangeException(nameof(patch));
 
@@ -42,59 +42,20 @@ public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersi
 		this.patch = patch;
 	}
 
-	public int CompareTo(GDCVersion other)
-	{
-		int result = major.CompareTo(other.major);
-		if (result != 0) return result;
+	public int CompareTo(GDCVersion other) => semVer.CompareTo(other.semVer);
 
-		result = minor.CompareTo(other.minor);
-		if (result != 0) return result;
+	public bool Equals(GDCVersion other) => semVer.Equals(other.semVer);
 
-		result = patch.CompareTo(other.patch);
-		if (result != 0) return result;
+	public override bool Equals(object? obj) => obj is GDCVersion other && Equals(other);
 
-		return 0;
-	}
+	public override int GetHashCode() => semVer.GetHashCode();
 
-	public bool Equals(GDCVersion other)
-	{
-		return major == other.major
-			&& minor == other.minor
-			&& patch == other.patch
-			&& isDevBuild == other.isDevBuild;
-	}
+	public override string ToString() => semVer.ToString();
 
-	public override bool Equals(object? obj)
-	{
-		return obj is GDCVersion other && Equals(other);
-	}
-
-	public override int GetHashCode()
-	{
-		return HashCode.Combine(major, minor, patch, isDevBuild);
-	}
-
-	public override string ToString()
-	{
-		string version = $"{major}.{minor}.{patch}";
-		return isDevBuild ? $"{version}-dev" : version;
-	}
-
-	public static bool operator ==(GDCVersion left, GDCVersion right)
-		=> left.Equals(right);
-
-	public static bool operator !=(GDCVersion left, GDCVersion right)
-		=> !left.Equals(right);
-
-	public static bool operator <(GDCVersion left, GDCVersion right)
-		=> left.CompareTo(right) < 0;
-
-	public static bool operator >(GDCVersion left, GDCVersion right)
-		=> left.CompareTo(right) > 0;
-
-	public static bool operator <=(GDCVersion left, GDCVersion right)
-		=> left.CompareTo(right) <= 0;
-
-	public static bool operator >=(GDCVersion left, GDCVersion right)
-		=> left.CompareTo(right) >= 0;
+	public static bool operator ==(GDCVersion left, GDCVersion right) => left.Equals(right);
+	public static bool operator !=(GDCVersion left, GDCVersion right) => !left.Equals(right);
+	public static bool operator <(GDCVersion left, GDCVersion right) => left.CompareTo(right) < 0;
+	public static bool operator >(GDCVersion left, GDCVersion right) => left.CompareTo(right) > 0;
+	public static bool operator <=(GDCVersion left, GDCVersion right) => left.CompareTo(right) <= 0;
+	public static bool operator >=(GDCVersion left, GDCVersion right) => left.CompareTo(right) >= 0;
 }
