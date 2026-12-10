@@ -11,7 +11,7 @@ public sealed class GDCWaitSyntax : GDCInstructionSyntax
 		if (!double.IsFinite(duration) || duration < 0)
 			throw new ArgumentOutOfRangeException(nameof(duration));
 
-		if (unit == GDCWaitUnitSyntax.FRAMES &&
+		if (unit is GDCWaitUnitSyntax.FRAMES or GDCWaitUnitSyntax.PHYSICS_FRAMES &&
 			(duration > uint.MaxValue || duration != Math.Truncate(duration)))
 		{
 			throw new ArgumentOutOfRangeException(nameof(duration));
