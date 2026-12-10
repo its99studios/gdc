@@ -106,6 +106,7 @@ public class GDCInstructionReader
 		{
 			GDCWaitUnit.Seconds => ReadWaitSeconds(reader),
 			GDCWaitUnit.Frames => new GDCWaitInstruction(reader.ReadUInt32()),
+			GDCWaitUnit.PhysicsFrames => new GDCWaitInstruction(reader.ReadUInt32(), GDCWaitUnit.PhysicsFrames),
 			_ => throw new InvalidDataException($"Unknown Wait time unit: 0x{(byte)unit:X2}.")
 		};
 	}
