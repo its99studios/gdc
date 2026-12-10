@@ -10,8 +10,9 @@ public sealed class GDCCompilerTests
 	public void Compile_ValidSource_ProducesReadableBytecode()
 	{
 		const string source = """
+extends BaseCharacter, SecondaryCharacter
 character Player
-dialogue greeting:
+dialogue greeting as Narrator:
 	say "Hello!"
 	autoadvance 1.5
 	choice:
@@ -79,9 +80,9 @@ dialogue greeting:
 	public void Compile_ParentCharacterReference_DoesNotRequireProjectContext()
 	{
 		const string source = """
+extends BaseCharacter
 character Player
 dialogue greeting:
-	extends BaseCharacter
 	end
 """;
 
@@ -92,21 +93,21 @@ dialogue greeting:
 
 		using MemoryStream stream = new(result.bytecode);
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
-		GDCExtendsInstruction extends = Assert.IsType<GDCExtendsInstruction>(Assert.Single(file.dialogues).instructions[0]);
-		Assert.Equal(new[] { "BaseCharacter" }, extends.parents);
+		Assert.Equal(new[] { "BaseCharacter" }, file.parents);
+		Assert.IsType<GDCEndInstruction>(Assert.Single(file.dialogues).instructions[^1]);
 	}
 
 	[Fact]
 	public void Compile_AllInstructionKindsAndMultipleDialogues_RoundTrip()
 	{
 		const string source = """
+extends BaseCharacter, SecondaryCharacter
 character Player
 dialogue base:
 	end
 dialogue secondary:
 	end
-dialogue start:
-	extends BaseCharacter, SecondaryCharacter
+dialogue start as Narrator:
 	speaker Narrator
 	speaker Player say "Welcome."
 	wait 1.25
@@ -131,21 +132,21 @@ dialogue ending:
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
 
 		Assert.Equal("Player", file.characterName);
+		Assert.Equal(new[] { "BaseCharacter", "SecondaryCharacter" }, file.parents);
 		Assert.Equal(4, file.dialogues.Count);
 		Assert.Equal(new[] { "base", "secondary", "start", "ending" },
 			file.dialogues.Select(dialogue => dialogue.identifier));
 
 		GDCBytecodeDialogue start = file.dialogues[2];
-		Assert.Equal(new[] { "BaseCharacter", "SecondaryCharacter" },
-			Assert.IsType<GDCExtendsInstruction>(start.instructions[0]).parents);
-		Assert.Equal("Narrator", Assert.IsType<GDCSetSpeakerInstruction>(start.instructions[1]).speaker);
-		GDCSayInstruction say = Assert.IsType<GDCSayInstruction>(start.instructions[2]);
+		Assert.Equal("Narrator", start.speakerOverride);
+		Assert.Equal("Narrator", Assert.IsType<GDCSetSpeakerInstruction>(start.instructions[0]).speaker);
+		GDCSayInstruction say = Assert.IsType<GDCSayInstruction>(start.instructions[1]);
 		Assert.Equal("Welcome.", say.text);
 		Assert.Equal("Player", say.speaker_override);
-		Assert.Equal(1.25f, Assert.IsType<GDCWaitInstruction>(start.instructions[3]).seconds);
-		Assert.Equal(3u, Assert.IsType<GDCWaitInstruction>(start.instructions[4]).frames);
+		Assert.Equal(1.25f, Assert.IsType<GDCWaitInstruction>(start.instructions[2]).seconds);
+		Assert.Equal(3u, Assert.IsType<GDCWaitInstruction>(start.instructions[3]).frames);
 
-		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(start.instructions[5]);
+		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(start.instructions[4]);
 		Assert.IsType<GDCEventInstruction>(choice.options[0].instructions[0]);
 		Assert.IsType<GDCSwitchInstruction>(choice.options[1].instructions[0]);
 		Assert.IsType<GDCEndInstruction>(start.instructions[^1]);
