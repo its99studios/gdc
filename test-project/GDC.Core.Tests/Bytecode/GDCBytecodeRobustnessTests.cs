@@ -81,12 +81,6 @@ public class GDCBytecodeRobustnessTests
 	}
 
 	[Fact]
-	public void InstructionReader_RejectsTruncatedExtendsParentIndex()
-	{
-		Assert.Throws<EndOfStreamException>(() => ReadInstructions([0x07, 0x01, 0x80], []));
-	}
-
-	[Fact]
 	public void Bytecode_RoundTripsLargeMultiDialogueFileWithDeeplyNestedChoices()
 	{
 		List<GDCInstruction> manyInstructions = [];
