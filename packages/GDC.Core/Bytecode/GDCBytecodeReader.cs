@@ -42,6 +42,19 @@ public class GDCBytecodeReader
 		if (string.IsNullOrWhiteSpace(characterName))
 			throw new InvalidDataException("The character name cannot be empty.");
 
+		List<string> parents = [];
+		HashSet<string> uniqueParents = new(StringComparer.Ordinal);
+		foreach (ulong parentIndex in metadata.parentCharacterStringIndices)
+		{
+			if (parentIndex >= (ulong)stringTable.count ||
+				stringTable.GetStringType(parentIndex) != GDCStringTable.CHARACTER_NAME)
+				throw new InvalidDataException("A parent character index does not reference a character name.");
+			string parentName = stringTable.Get(parentIndex);
+			if (string.IsNullOrWhiteSpace(parentName) || !uniqueParents.Add(parentName))
+				throw new InvalidDataException("Parent character names must be non-empty and unique.");
+			parents.Add(parentName);
+		}
+
 		if (metadata.instructionDataLength > int.MaxValue)
 			throw new InvalidDataException("The instruction data exceeds the supported size.");
 
@@ -68,6 +81,18 @@ public class GDCBytecodeReader
 
 			if (string.IsNullOrWhiteSpace(dialogueIdentifier))
 				throw new InvalidDataException("Dialogue identifiers cannot be empty.");
+
+			string? speakerOverride = null;
+			if (entry.speakerOverrideStringIndexPlusOne > 0)
+			{
+				ulong speakerIndex = entry.speakerOverrideStringIndexPlusOne - 1;
+				if (speakerIndex >= (ulong)stringTable.count ||
+					stringTable.GetStringType(speakerIndex) != GDCStringTable.GENERAL_STRING)
+					throw new InvalidDataException("A dialogue speaker override index does not reference a general string.");
+				speakerOverride = stringTable.Get(speakerIndex);
+				if (string.IsNullOrWhiteSpace(speakerOverride))
+					throw new InvalidDataException("Dialogue speaker overrides cannot be empty.");
+			}
 
 			if (entry.instructionOffset != expectedOffset)
 				throw new InvalidDataException("Dialogue instruction ranges must be contiguous and in declaration order.");
@@ -107,13 +132,13 @@ public class GDCBytecodeReader
 				throw new InvalidDataException("An End instruction cannot appear before the end of a dialogue.");
 			}
 
-			dialogues.Add(new GDCBytecodeDialogue(instructions, dialogueIdentifier));
+			dialogues.Add(new GDCBytecodeDialogue(instructions, dialogueIdentifier, speakerOverride));
 			expectedOffset = endOffset;
 		}
 
 		if (expectedOffset != metadata.instructionDataLength)
 			throw new InvalidDataException("The dialogue directory does not cover the complete instruction data section.");
 
-		return new GDCBytecodeFile(header.bytecodeVersion, characterName, dialogues);
+		return new GDCBytecodeFile(header.bytecodeVersion, characterName, dialogues, parents);
 	}
 }
