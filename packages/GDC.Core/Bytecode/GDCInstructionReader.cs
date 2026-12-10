@@ -59,7 +59,6 @@ public class GDCInstructionReader
 			GDCOpcode.Choice => ReadChoice(reader, stringTable),
 			GDCOpcode.Event => ReadEvent(reader, stringTable),
 			GDCOpcode.Switch => ReadSwitch(reader, stringTable),
-			GDCOpcode.Extends => ReadExtends(reader, stringTable),
 			_ => throw new InvalidDataException($"Unknown instruction opcode: 0x{(byte)opcode:X2}.")
 		};
 	}
@@ -172,30 +171,6 @@ public class GDCInstructionReader
 	{
 		return new GDCSwitchInstruction(
 			ReadString(reader, stringTable, GDCStringTable.DIALOGUE_IDENTIFIER));
-	}
-
-	private static GDCExtendsInstruction ReadExtends(
-		BinaryReader reader,
-		GDCStringTable stringTable)
-	{
-		ulong parentCount = LEB128.ReadUnsigned(reader);
-
-		if (parentCount > int.MaxValue)
-			throw new InvalidDataException("The Extends instruction contains too many parents.");
-
-		List<string> parents = new((int)parentCount);
-
-		for (ulong i = 0; i < parentCount; i++)
-			parents.Add(ReadString(reader, stringTable, GDCStringTable.CHARACTER_NAME));
-
-		try
-		{
-			return new GDCExtendsInstruction(parents);
-		}
-		catch (ArgumentException exception)
-		{
-			throw new InvalidDataException("The Extends instruction contains invalid parent character names.", exception);
-		}
 	}
 
 	private static string ReadString(
