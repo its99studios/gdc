@@ -25,6 +25,22 @@ public sealed class GDCParser
 	{
 		SkipNewlines();
 		GDCToken start = Current;
+		List<string> parents = [];
+		if (MatchKeyword("extends"))
+		{
+			GDCToken extendsToken = Previous;
+			GDCToken? firstParent = ConsumeName("Expected at least one parent character name.");
+			if (firstParent is not null) parents.Add(firstParent.lexeme);
+			while (Match(GDCTokenType.COMMA))
+			{
+				GDCToken? parent = ConsumeName("Expected a parent character name after ','.");
+				if (parent is not null) parents.Add(parent.lexeme);
+			}
+			if (parents.Count != parents.Distinct(StringComparer.Ordinal).Count())
+				Report("PAR016", "A parent character can only be listed once.", extendsToken);
+			ConsumeLineEnd();
+			SkipNewlines();
+		}
 		if (!MatchKeyword("character"))
 		{
 			Report("PAR001", "A file must begin with a character declaration.", Current);
@@ -59,7 +75,20 @@ public sealed class GDCParser
 			if (!identifiers.Add(identifier.lexeme))
 				Report("PAR003", $"Dialogue '{identifier.lexeme}' is declared more than once.", identifier);
 
-			Consume(GDCTokenType.COLON, "Expected ':' after the dialogue identifier.");
+			string? speakerOverride = null;
+			if (Check(GDCTokenType.IDENTIFIER) && Current.lexeme == "as")
+			{
+				Advance();
+				if (Check(GDCTokenType.STRING))
+					speakerOverride = (string)Advance().value!;
+				else
+				{
+					GDCToken? speaker = ConsumeName("Expected a speaker name after 'as'.");
+					if (speaker is not null) speakerOverride = speaker.lexeme;
+				}
+			}
+
+			Consume(GDCTokenType.COLON, "Expected ':' after the dialogue declaration.");
 			ConsumeLineEnd();
 			if (!Consume(GDCTokenType.INDENT, "Expected an indented dialogue body."))
 			{
@@ -74,12 +103,14 @@ public sealed class GDCParser
 
 			dialogues.Add(new GDCDialogueSyntax(
 				identifier.lexeme, instructions,
-				new GDCSourceLocation(declaration.line, declaration.column)));
+				new GDCSourceLocation(declaration.line, declaration.column),
+				speakerOverride));
 		}
 
 		return new GDCFileSyntax(
 			character.lexeme, dialogues,
-			new GDCSourceLocation(start.line, start.column));
+			new GDCSourceLocation(start.line, start.column),
+			parents);
 	}
 
 	private List<GDCInstructionSyntax> ParseInstructionBlock(bool nested, ref bool ended)
@@ -151,19 +182,6 @@ public sealed class GDCParser
 			{
 				GDCToken? name = ConsumeName("Expected a dialogue identifier.");
 				if (name is not null) instructions.Add(new GDCSwitchSyntax(name.lexeme, Location(token)));
-				ConsumeLineEnd();
-			}
-			else if (MatchKeyword("extends"))
-			{
-				List<string> parents = [];
-				GDCToken? first = ConsumeName("Expected at least one parent character name.");
-				if (first is not null) parents.Add(first.lexeme);
-				while (Match(GDCTokenType.COMMA))
-				{
-					GDCToken? parent = ConsumeName("Expected a parent character name after ','.");
-					if (parent is not null) parents.Add(parent.lexeme);
-				}
-				if (parents.Count > 0) instructions.Add(new GDCExtendsSyntax(parents, Location(token)));
 				ConsumeLineEnd();
 			}
 			else if (MatchKeyword("choice"))
