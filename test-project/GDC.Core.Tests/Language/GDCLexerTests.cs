@@ -60,7 +60,7 @@ public class GDCLexerTests
 	{
 		GDCLexerResult result = new GDCLexer().Tokenize("\"a\\nb\\tc\\\\d\\\"e\\'f\"");
 
-		GDCToken token = Assert.Single(result.tokens.Where(token => token.type == GDCTokenType.STRING));
+		GDCToken token = Assert.Single(result.tokens, token => token.type == GDCTokenType.STRING);
 		Assert.Equal("a\nb\tc\\d\"e'f", token.value);
 	}
 
