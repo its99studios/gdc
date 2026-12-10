@@ -34,10 +34,14 @@ public sealed class GDCParser
 			while (Match(GDCTokenType.COMMA))
 			{
 				GDCToken? parent = ConsumeName("Expected a parent character name after ','.");
-				if (parent is not null) parents.Add(parent.lexeme);
+				if (parent is not null)
+					{
+						if (parents.Contains(parent.lexeme))
+							Report("PAR016", $"Parent character '{parent.lexeme}' is listed more than once.", parent);
+						else
+							parents.Add(parent.lexeme);
+					}
 			}
-			if (parents.Count != parents.Distinct(StringComparer.Ordinal).Count())
-				Report("PAR016", "A parent character can only be listed once.", extendsToken);
 			ConsumeLineEnd();
 			SkipNewlines();
 		}
