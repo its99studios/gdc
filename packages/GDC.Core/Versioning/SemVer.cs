@@ -46,18 +46,10 @@ public readonly struct SemVer : IEquatable<SemVer>, IComparable<SemVer>
 
 	public static SemVer Parse(string value)
 	{
-		ArgumentNullException.ThrowIfNull(value);
-
-		Match match = _pattern.Match(value);
-		if (!match.Success)
+		if (!TryParse(value, out SemVer result))
 			throw new FormatException($"'{value}' is not a valid Semantic Version.");
 
-		return new SemVer(
-			BigInteger.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
-			BigInteger.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture),
-			BigInteger.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture),
-			match.Groups[4].Success ? match.Groups[4].Value : null,
-			match.Groups[5].Success ? match.Groups[5].Value : null);
+		return result;
 	}
 
 	public static bool TryParse(string? value, out SemVer result)
@@ -70,12 +62,18 @@ public readonly struct SemVer : IEquatable<SemVer>, IComparable<SemVer>
 		if (!match.Success)
 			return false;
 
+		string? prerelease = match.Groups[4].Success ? match.Groups[4].Value : null;
+		string? buildMetadata = match.Groups[5].Success ? match.Groups[5].Value : null;
+		if (!IsValidIdentifiers(prerelease, allowLeadingZeroes: false)
+			|| !IsValidIdentifiers(buildMetadata, allowLeadingZeroes: true))
+			return false;
+
 		result = new SemVer(
 			BigInteger.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
 			BigInteger.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture),
 			BigInteger.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture),
-			match.Groups[4].Success ? match.Groups[4].Value : null,
-			match.Groups[5].Success ? match.Groups[5].Value : null);
+			prerelease,
+			buildMetadata);
 		return true;
 	}
 
