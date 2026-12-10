@@ -28,29 +28,7 @@ public sealed class GDCSemanticAnalyzer
 				Report("SEM003", $"Character '{file.characterName}' cannot extend itself.", file.location);
 		}
 
-		foreach (GDCDialogueSyntax dialogue in file.dialogues)
-			AnalyzeInstructions(dialogue.instructions);
-
 		return new GDCSemanticResult(_diagnostics);
-	}
-
-	private void AnalyzeInstructions(IEnumerable<GDCInstructionSyntax> instructions)
-	{
-		foreach (GDCInstructionSyntax instruction in instructions)
-		{
-			switch (instruction)
-			{
-				case GDCSwitchSyntax change:
-					if (!_dialogues.ContainsKey(change.dialogueIdentifier))
-						Report("SEM005", $"Switch target dialogue '{change.dialogueIdentifier}' does not exist.", change.location);
-					break;
-
-				case GDCChoiceSyntax choice:
-					foreach (GDCChoiceOptionSyntax option in choice.options)
-						AnalyzeInstructions(option.instructions);
-					break;
-			}
-		}
 	}
 
 	private void Report(string code, string message, GDCSourceLocation location) =>
