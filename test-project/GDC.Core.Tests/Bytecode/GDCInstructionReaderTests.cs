@@ -164,7 +164,7 @@ public class GDCInstructionReaderTests
 	[Fact]
 	public void Read_RejectsUnknownWaitUnit()
 	{
-		Assert.Throws<InvalidDataException>(() => Read([0x03, 0x02], []));
+		Assert.Throws<InvalidDataException>(() => Read([0x03, 0x03], []));
 	}
 
 	[Fact]
