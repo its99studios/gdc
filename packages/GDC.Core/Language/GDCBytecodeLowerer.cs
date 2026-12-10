@@ -134,6 +134,11 @@ public sealed class GDCBytecodeLowerer
 			case GDCWaitUnitSyntax.FRAMES:
 				return new GDCWaitInstruction(checked((uint)syntax.duration));
 
+			case GDCWaitUnitSyntax.PHYSICS_FRAMES:
+				return new GDCWaitInstruction(
+					checked((uint)syntax.duration),
+					GDCWaitUnit.PhysicsFrames);
+
 			default:
 				Report(
 					"LWR005",
