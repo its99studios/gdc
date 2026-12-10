@@ -69,11 +69,11 @@ public class GDCSyntaxNodeTests
 	}
 
 	[Fact]
-	public void ExtendsSyntax_PreservesParentOrder()
+	public void FileSyntax_PreservesParentCharacterOrder()
 	{
-		GDCExtendsSyntax extends = new(["base", "shared"], LOCATION);
+		GDCFileSyntax file = new("Player", [], LOCATION, ["base", "shared"]);
 
-		Assert.Equal(new[] { "base", "shared" }, extends.parentIdentifiers);
+		Assert.Equal(new[] { "base", "shared" }, file.parents);
 	}
 
 	[Fact]
