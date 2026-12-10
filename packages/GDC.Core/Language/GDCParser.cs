@@ -171,9 +171,18 @@ public sealed class GDCParser
 				GDCToken? number = ConsumeToken(GDCTokenType.NUMBER, "Expected a wait duration.");
 				double? duration = ParseNumber(number);
 				GDCWaitUnitSyntax unit = GDCWaitUnitSyntax.SECONDS;
-				if (Match(GDCTokenType.IDENTIFIER) && Previous.lexeme == "f") unit = GDCWaitUnitSyntax.FRAMES;
-				else if (Check(GDCTokenType.IDENTIFIER))
-					Report("PAR006", "The only supported wait suffix is 'f' for frames.", Current);
+				if (Match(GDCTokenType.IDENTIFIER))
+				{
+					unit = Previous.lexeme switch
+					{
+						"f" => GDCWaitUnitSyntax.FRAMES,
+						"pf" => GDCWaitUnitSyntax.PHYSICS_FRAMES,
+						_ => unit
+					};
+
+					if (Previous.lexeme is not ("f" or "pf"))
+						Report("PAR006", "Supported wait suffixes are 'f' for process frames and 'pf' for physics frames.", Previous);
+				}
 				if (duration is not null)
 				{
 					try { instructions.Add(new GDCWaitSyntax(duration.Value, unit, Location(token))); }
