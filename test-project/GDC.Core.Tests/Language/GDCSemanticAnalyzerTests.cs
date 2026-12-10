@@ -37,19 +37,19 @@ public sealed class GDCSemanticAnalyzerTests
 	}
 
 	[Fact]
-	public void ReportsMissingSwitchTarget()
+	public void AllowsSwitchTargetsThatMayBeInherited()
 	{
 		GDCFileSyntax file = new("Player",
 		[
 			new GDCDialogueSyntax("start",
 			[
-				new GDCSwitchSyntax("also_missing", _location)
+				new GDCSwitchSyntax("inherited_dialogue", _location)
 			], _location)
-		], _location);
+		], _location, ["Parent"]);
 
 		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
 
-		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "SEM005");
+		Assert.True(result.is_valid);
 	}
 
 	[Fact]
