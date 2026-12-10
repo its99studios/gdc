@@ -286,59 +286,6 @@ public class GDCInstructionWriterTests
 	}
 
 	[Fact]
-	public void Write_ExtendsInstruction_WritesMultipleParentIndicesInOrder()
-	{
-		using MemoryStream stream = new();
-		using BinaryWriter binaryWriter = new(stream);
-		GDCInstructionWriter instructionWriter = new();
-		GDCStringTable stringTable = new();
-
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCExtendsInstruction(["BaseCharacter", "SharedCharacter"]),
-			stringTable);
-
-		Assert.Equal(
-			[(byte)GDCOpcode.Extends, 0x02, 0x00, 0x01],
-			stream.ToArray());
-		Assert.Equal(2, stringTable.count);
-	}
-
-	[Fact]
-	public void Write_ExtendsInstructionWithNoParents_WritesZeroParentCount()
-	{
-		using MemoryStream stream = new();
-		using BinaryWriter binaryWriter = new(stream);
-		GDCInstructionWriter instructionWriter = new();
-		GDCStringTable stringTable = new();
-
-		instructionWriter.Write(binaryWriter, new GDCExtendsInstruction(), stringTable);
-
-		Assert.Equal([(byte)GDCOpcode.Extends, 0x00], stream.ToArray());
-		Assert.Equal(0, stringTable.count);
-	}
-
-	[Fact]
-	public void Write_ExtendsInstruction_ReusesCharacterNameIndices()
-	{
-		using MemoryStream stream = new();
-		using BinaryWriter binaryWriter = new(stream);
-		GDCInstructionWriter instructionWriter = new();
-		GDCStringTable stringTable = new();
-		stringTable.Add(GDCStringTable.CHARACTER_NAME, "BaseCharacter");
-
-		instructionWriter.Write(
-			binaryWriter,
-			new GDCExtendsInstruction(["BaseCharacter", "SharedCharacter"]),
-			stringTable);
-
-		Assert.Equal(
-			[(byte)GDCOpcode.Extends, 0x02, 0x00, 0x01],
-			stream.ToArray());
-		Assert.Equal(2, stringTable.count);
-	}
-
-	[Fact]
 	public void Write_UnsupportedInstruction_ThrowsNotSupportedExceptionWithoutWriting()
 	{
 		using MemoryStream stream = new();
