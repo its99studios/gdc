@@ -7,6 +7,14 @@ namespace GDC.Core.Tests.Language;
 public sealed class GDCCompilerTests
 {
 	[Fact]
+	public void Compiler_ExposesSupportedLanguageVersion()
+	{
+		GDCCompiler compiler = new();
+
+		Assert.Equal(GDCLanguageVersion.current, compiler.languageVersion);
+	}
+
+	[Fact]
 	public void Compile_ValidSource_ProducesReadableBytecode()
 	{
 		const string source = """
