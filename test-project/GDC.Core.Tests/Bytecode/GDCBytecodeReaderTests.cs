@@ -28,8 +28,10 @@ public class GDCBytecodeReaderTests
 		[
 			new GDCSayInstruction("Hello"),
 			new GDCEndInstruction()
-		]);
-		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT);
+		], "start", "An arbitrary speaker name");
+		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT, ["BaseDialogue", "SharedDialogue"]);
+		// The dialogue-level override is independent of character identity.
+		// It deliberately stores an arbitrary display name.
 		stream.Position = 0;
 
 		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
@@ -99,7 +101,6 @@ public class GDCBytecodeReaderTests
 		using MemoryStream stream = new();
 		GDCBytecodeDialogue dialogue = new(
 		[
-			new GDCExtendsInstruction(["BaseDialogue", "SharedDialogue"]),
 			new GDCSetSpeakerInstruction("Alex"),
 			new GDCSayInstruction("Hello")
 			{
@@ -128,11 +129,10 @@ public class GDCBytecodeReaderTests
 
 		Assert.Equal(GDCBytecodeVersion.CURRENT, file.bytecodeVersion);
 		GDCBytecodeDialogue result = Assert.Single(file.dialogues);
+		Assert.Equal(new[] { "BaseDialogue", "SharedDialogue" }, file.parents);
+		Assert.Equal("An arbitrary speaker name", result.speakerOverride);
 		Assert.Collection(
 			result.instructions,
-			instruction => Assert.Equal(
-				new[] { "BaseDialogue", "SharedDialogue" },
-				Assert.IsType<GDCExtendsInstruction>(instruction).parents),
 			instruction => Assert.Equal(
 				"Alex",
 				Assert.IsType<GDCSetSpeakerInstruction>(instruction).speaker),
