@@ -28,7 +28,6 @@ public sealed class GDCParser
 		List<string> parents = [];
 		if (MatchKeyword("extends"))
 		{
-			GDCToken extendsToken = Previous;
 			GDCToken? firstParent = ConsumeName("Expected at least one parent character name.");
 			if (firstParent is not null) parents.Add(firstParent.lexeme);
 			while (Match(GDCTokenType.COMMA))
@@ -84,7 +83,13 @@ public sealed class GDCParser
 			{
 				Advance();
 				if (Check(GDCTokenType.STRING))
-					speakerOverride = (string)Advance().value!;
+				{
+					string value = (string)Advance().value!;
+					if (string.IsNullOrWhiteSpace(value))
+						Report("PAR017", "A dialogue speaker override cannot be empty.", Previous);
+					else
+						speakerOverride = value;
+				}
 				else
 				{
 					GDCToken? speaker = ConsumeName("Expected a speaker name after 'as'.");
