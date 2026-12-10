@@ -45,6 +45,7 @@ public sealed class GDCProjectValidator
 		}
 
 		ValidateInheritanceCycles(characters);
+		ValidateSwitchTargets(characters);
 		return new GDCProjectValidationResult(_diagnostics);
 	}
 
@@ -79,6 +80,55 @@ public sealed class GDCProjectValidator
 			}
 			path.RemoveAt(path.Count - 1);
 			states[characterName] = 2;
+		}
+	}
+
+	private void ValidateSwitchTargets(Dictionary<string, GDCBytecodeFile> characters)
+	{
+		GDCProjectDialogueResolver resolver = new(characters.Values);
+		HashSet<string> dialogueIdentifiers = characters.Values
+			.SelectMany(file => file.dialogues)
+			.Select(dialogue => dialogue.identifier)
+			.Where(identifier => !string.IsNullOrWhiteSpace(identifier))
+			.ToHashSet(StringComparer.Ordinal);
+
+		foreach (string characterName in characters.Keys)
+		{
+			foreach (string dialogueIdentifier in dialogueIdentifiers)
+			{
+				GDCResolvedDialogue? resolved = resolver.Resolve(characterName, dialogueIdentifier);
+				if (resolved is null) continue;
+
+				foreach (GDCSwitchInstruction switchInstruction in GetSwitchInstructions(resolved.dialogue.instructions))
+				{
+					if (resolver.Resolve(characterName, switchInstruction.dialogue_identifier) is null)
+					{
+						Report(
+							"PRJ006",
+							$"Switch target dialogue '{switchInstruction.dialogue_identifier}' cannot be resolved for character '{characterName}'.",
+							characterName,
+							dialogueIdentifier);
+					}
+				}
+			}
+		}
+	}
+
+	private static IEnumerable<GDCSwitchInstruction> GetSwitchInstructions(IEnumerable<GDCInstruction> instructions)
+	{
+		foreach (GDCInstruction instruction in instructions)
+		{
+			if (instruction is GDCSwitchInstruction switchInstruction)
+				yield return switchInstruction;
+
+			if (instruction is GDCChoiceInstruction choice)
+			{
+				foreach (GDCChoiceOption option in choice.options)
+				{
+					foreach (GDCSwitchInstruction nested in GetSwitchInstructions(option.instructions))
+						yield return nested;
+				}
+			}
 		}
 	}
 
