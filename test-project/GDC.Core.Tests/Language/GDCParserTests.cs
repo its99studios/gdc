@@ -43,9 +43,9 @@ public sealed class GDCParserTests
 	public void ParsesNestedChoicesAndMultipleParents()
 	{
 		const string source =
+			"extends first, second\n" +
 			"character Player\n" +
-			"dialogue greeting:\n" +
-			"\textends first, second\n" +
+			"dialogue greeting as Narrator:\n" +
 			"\tchoice:\n" +
 			"\t\t\"Fight!\":\n" +
 			"\t\t\tevent begin_fight\n" +
@@ -56,10 +56,11 @@ public sealed class GDCParserTests
 		GDCParseResult result = new GDCParser().Parse(source);
 
 		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
-		IReadOnlyList<GDCInstructionSyntax> instructions = result.file!.dialogues[0].instructions;
-		GDCExtendsSyntax extends = Assert.IsType<GDCExtendsSyntax>(instructions[0]);
-		Assert.Equal(new[] { "first", "second" }, extends.parentIdentifiers);
-		GDCChoiceSyntax choice = Assert.IsType<GDCChoiceSyntax>(instructions[1]);
+		Assert.Equal(new[] { "first", "second" }, result.file!.parents);
+		GDCDialogueSyntax dialogue = Assert.Single(result.file.dialogues);
+		Assert.Equal("Narrator", dialogue.speakerOverride);
+		IReadOnlyList<GDCInstructionSyntax> instructions = dialogue.instructions;
+		GDCChoiceSyntax choice = Assert.IsType<GDCChoiceSyntax>(instructions[0]);
 		Assert.Equal(2, choice.options.Count);
 		Assert.IsType<GDCEventSyntax>(choice.options[0].instructions[0]);
 		Assert.IsType<GDCSaySyntax>(choice.options[1].instructions[0]);
