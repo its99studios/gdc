@@ -65,6 +65,36 @@ public sealed class GDCProjectValidatorTests
 	}
 
 	[Fact]
+	public void Validate_MissingSwitchTarget_ReportsDiagnostic()
+	{
+		GDCBytecodeFile character = new(
+			GDCBytecodeVersion.CURRENT,
+			"Player",
+			[CreateDialogue("start", new GDCSwitchInstruction("missing"))]);
+
+		GDCProjectValidationResult result = new GDCProjectValidator().Validate([character]);
+
+		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "PRJ006");
+	}
+
+	[Fact]
+	public void Validate_InheritedSwitchTarget_ResolvesSuccessfully()
+	{
+		GDCBytecodeFile parent = new(
+			GDCBytecodeVersion.CURRENT,
+			"Parent",
+			[
+				CreateDialogue("start", new GDCSwitchInstruction("target")),
+				CreateDialogue("target")
+			]);
+		GDCBytecodeFile child = CreateCharacter("Child", "Parent");
+
+		GDCProjectValidationResult result = new GDCProjectValidator().Validate([child, parent]);
+
+		Assert.DoesNotContain(result.diagnostics, diagnostic => diagnostic.code == "PRJ006");
+	}
+
+	[Fact]
 	public void Validate_DuplicateDialogueIdentifiers_ReportsDiagnostic()
 	{
 		GDCBytecodeDialogue dialogue = CreateDialogue("start");
@@ -87,6 +117,8 @@ public sealed class GDCProjectValidatorTests
 	private static GDCBytecodeFile CreateCharacter(string name, params string[] parents) =>
 		new(GDCBytecodeVersion.CURRENT, name, [CreateDialogue("start")], parents);
 
-	private static GDCBytecodeDialogue CreateDialogue(string identifier) =>
-		new([new GDCEndInstruction()], identifier);
+	private static GDCBytecodeDialogue CreateDialogue(
+		string identifier,
+		params GDCInstruction[] instructions) =>
+		new([.. instructions, new GDCEndInstruction()], identifier);
 }
