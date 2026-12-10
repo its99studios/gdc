@@ -20,7 +20,7 @@ public sealed class GDCBytecodeLowerer
 				dialogue.instructions,
 				nested: false);
 
-			dialogues.Add(new GDCBytecodeDialogue(instructions, dialogue.identifier));
+			dialogues.Add(new GDCBytecodeDialogue(instructions, dialogue.identifier, dialogue.speakerOverride));
 		}
 
 		return new GDCBytecodeLoweringResult(dialogues, _diagnostics);
@@ -60,10 +60,6 @@ public sealed class GDCBytecodeLowerer
 
 				case GDCSwitchSyntax switchSyntax:
 					instructions.Add(new GDCSwitchInstruction(switchSyntax.dialogueIdentifier));
-					break;
-
-				case GDCExtendsSyntax extends:
-					instructions.Add(new GDCExtendsInstruction(extends.parentIdentifiers));
 					break;
 
 				case GDCEndSyntax:
