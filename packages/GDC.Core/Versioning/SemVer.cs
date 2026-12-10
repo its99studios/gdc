@@ -46,6 +46,7 @@ public readonly struct SemVer : IEquatable<SemVer>, IComparable<SemVer>
 
 	public static SemVer Parse(string value)
 	{
+		ArgumentNullException.ThrowIfNull(value);
 		if (!TryParse(value, out SemVer result))
 			throw new FormatException($"'{value}' is not a valid Semantic Version.");
 
