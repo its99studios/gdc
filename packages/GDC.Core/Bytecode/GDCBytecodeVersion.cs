@@ -7,5 +7,6 @@ public static class GDCBytecodeVersion
 {
 	public const int V1 = 1;
 	public const int V2 = 2;
-	public const int CURRENT = V2;
+	public const int V3 = 3;
+	public const int CURRENT = V3;
 }
