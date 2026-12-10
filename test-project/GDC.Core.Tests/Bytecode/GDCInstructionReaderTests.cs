@@ -74,6 +74,20 @@ public class GDCInstructionReaderTests
 	}
 
 	[Fact]
+	public void Read_WaitPhysicsFramesInstruction_RestoresDuration()
+	{
+		AssertInstruction(
+			[0x03, (byte)GDCWaitUnit.PhysicsFrames, .. BitConverter.GetBytes(3u)],
+			[],
+			instruction =>
+			{
+				GDCWaitInstruction wait = Assert.IsType<GDCWaitInstruction>(instruction);
+				Assert.Equal(GDCWaitUnit.PhysicsFrames, wait.unit);
+				Assert.Equal(3u, wait.frames);
+			});
+	}
+
+	[Fact]
 	public void Read_ChoiceInstruction_RestoresNestedInstructions()
 	{
 		AssertInstruction(
