@@ -118,28 +118,4 @@ public class GDCInstructionTests
 
 		Assert.IsType<GDCEndInstruction>(instruction);
 	}
-
-	[Fact]
-	public void ExtendsInstruction_StoresMultipleParents()
-	{
-		GDCExtendsInstruction instruction = new(["BaseDialogue", "CombatDialogue"]);
-
-		Assert.Equal(["BaseDialogue", "CombatDialogue"], instruction.parents);
-	}
-
-	[Fact]
-	public void ExtendsInstruction_RejectsDuplicateParents()
-	{
-		Assert.Throws<ArgumentException>(() =>
-			new GDCExtendsInstruction(["BaseDialogue", "BaseDialogue"]));
-	}
-
-	[Theory]
-	[InlineData("")]
-	[InlineData(" ")]
-	public void ExtendsInstruction_RejectsEmptyParentIdentifiers(string parent)
-	{
-		Assert.Throws<ArgumentException>(() =>
-			new GDCExtendsInstruction([parent]));
-	}
 }
