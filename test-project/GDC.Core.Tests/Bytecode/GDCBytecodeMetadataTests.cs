@@ -15,7 +15,7 @@ public class GDCBytecodeMetadataTests
 
 		metadata.Write(writer);
 
-		Assert.Equal(new byte[] { 0x02, 0xAC, 0x02, 0x04 }, stream.ToArray());
+		Assert.Equal(new byte[] { 0x02, 0xAC, 0x02, 0x04, 0x00 }, stream.ToArray());
 	}
 
 	[Theory]
@@ -40,6 +40,7 @@ public class GDCBytecodeMetadataTests
 		Assert.Equal(dialogueCount, result.dialogueCount);
 		Assert.Equal(instructionDataLength, result.instructionDataLength);
 			Assert.Equal(2UL, result.characterNameStringIndex);
+		Assert.Empty(result.parentCharacterStringIndices);
 	}
 
 	[Fact]
