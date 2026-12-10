@@ -19,8 +19,6 @@ public sealed class GDCFileSyntax : GDCSyntaxNode
 		string[] parentArray = parents?.ToArray() ?? [];
 		if (parentArray.Any(string.IsNullOrWhiteSpace))
 			throw new ArgumentException("Parent character names cannot be empty.", nameof(parents));
-		if (parentArray.Distinct(StringComparer.Ordinal).Count() != parentArray.Length)
-			throw new ArgumentException("Parent character names cannot contain duplicates.", nameof(parents));
 
 		GDCDialogueSyntax[] dialogueArray = dialogues.ToArray();
 		if (dialogueArray.Any(dialogue => dialogue is null))
