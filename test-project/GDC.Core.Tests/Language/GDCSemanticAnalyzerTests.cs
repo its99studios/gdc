@@ -15,11 +15,10 @@ public sealed class GDCSemanticAnalyzerTests
 		[
 			new GDCDialogueSyntax("start",
 			[
-				new GDCExtendsSyntax(["BaseCharacter", "OtherCharacter"], _location),
 				new GDCSwitchSyntax("start", _location),
 				new GDCEndSyntax(_location)
 			], _location)
-		], _location);
+		], _location, ["BaseCharacter", "OtherCharacter"]);
 
 		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
 
@@ -29,13 +28,7 @@ public sealed class GDCSemanticAnalyzerTests
 	[Fact]
 	public void DoesNotRequireParentCharactersToBePresentDuringSingleFileCompilation()
 	{
-		GDCFileSyntax file = new("Player",
-		[
-			new GDCDialogueSyntax("start",
-			[
-				new GDCExtendsSyntax(["CharacterFromAnotherFile"], _location)
-			], _location)
-		], _location);
+		GDCFileSyntax file = new("Player", [new GDCDialogueSyntax("start", [], _location)], _location, ["CharacterFromAnotherFile"]);
 
 		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
 
@@ -62,13 +55,7 @@ public sealed class GDCSemanticAnalyzerTests
 	[Fact]
 	public void ReportsSelfInheritanceAndDuplicateParents()
 	{
-		GDCFileSyntax file = new("Player",
-		[
-			new GDCDialogueSyntax("start",
-			[
-				new GDCExtendsSyntax(["Player", "BaseCharacter", "BaseCharacter"], _location)
-			], _location)
-		], _location);
+		GDCFileSyntax file = new("Player", [new GDCDialogueSyntax("start", [], _location)], _location, ["Player", "BaseCharacter", "BaseCharacter"]);
 
 		GDCSemanticResult result = new GDCSemanticAnalyzer().Analyze(file);
 
