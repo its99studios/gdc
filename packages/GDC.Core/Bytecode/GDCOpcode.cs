@@ -8,6 +8,5 @@ public enum GDCOpcode : byte
 	Wait = 0x03,
 	Choice = 0x04,
 	Event = 0x05,
-	Switch = 0x06,
-	Extends = 0x07
+	Switch = 0x06
 }
