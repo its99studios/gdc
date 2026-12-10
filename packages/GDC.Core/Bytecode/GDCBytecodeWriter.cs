@@ -2,7 +2,7 @@ namespace GDC.Core.Bytecode;
 
 public class GDCBytecodeWriter
 {
-	public void Write(Stream stream, string characterName, IEnumerable<GDCBytecodeDialogue> dialogues, int bytecodeVersion)
+	public void Write(Stream stream, string characterName, IEnumerable<GDCBytecodeDialogue> dialogues, int bytecodeVersion, IEnumerable<string>? parents = null)
 	{
 		ArgumentNullException.ThrowIfNull(stream);
 		ArgumentException.ThrowIfNullOrWhiteSpace(characterName);
@@ -20,12 +20,26 @@ public class GDCBytecodeWriter
 		foreach (GDCBytecodeDialogue dialogue in dialogueList)
 			ValidateDialogueTerminator(dialogue);
 
+		string[] parentList = parents?.ToArray() ?? [];
+		if (parentList.Any(string.IsNullOrWhiteSpace))
+			throw new ArgumentException("Parent character names cannot be empty.", nameof(parents));
+		if (parentList.Distinct(StringComparer.Ordinal).Count() != parentList.Length)
+			throw new ArgumentException("Parent character names cannot contain duplicates.", nameof(parents));
+
 		GDCStringTable stringTable = new();
 		ulong characterNameStringIndex = stringTable.Add(GDCStringTable.CHARACTER_NAME, characterName);
+		List<ulong> parentCharacterStringIndices = parentList
+			.Select(parent => stringTable.Add(GDCStringTable.CHARACTER_NAME, parent))
+			.ToList();
 		List<ulong> dialogueIdentifierStringIndices = dialogueList
 			.Select((dialogue, index) => stringTable.Add(
 				GDCStringTable.DIALOGUE_IDENTIFIER,
 				string.IsNullOrWhiteSpace(dialogue.identifier) ? $"dialogue_{index}" : dialogue.identifier))
+			.ToList();
+		List<ulong> speakerOverrideStringIndicesPlusOne = dialogueList
+			.Select(dialogue => dialogue.speakerOverride is null
+				? 0UL
+				: checked(stringTable.Add(GDCStringTable.GENERAL_STRING, dialogue.speakerOverride) + 1))
 			.ToList();
 
 		GDCInstructionWriter instructionWriter = new();
@@ -49,7 +63,7 @@ public class GDCBytecodeWriter
 		for (int i = 0; i < instructionData.Count; i++)
 		{
 			byte[] data = instructionData[i];
-			directory.Add(dialogueIdentifierStringIndices[i], totalInstructionDataLength, (ulong)data.Length);
+			directory.Add(dialogueIdentifierStringIndices[i], totalInstructionDataLength, (ulong)data.Length, speakerOverrideStringIndicesPlusOne[i]);
 			totalInstructionDataLength = checked(totalInstructionDataLength + (ulong)data.Length);
 		}
 
@@ -59,7 +73,8 @@ public class GDCBytecodeWriter
 			GDCBytecodeMetadata metadata = new(
 				(ulong)dialogueList.Count,
 				totalInstructionDataLength,
-				characterNameStringIndex);
+				characterNameStringIndex,
+				parentCharacterStringIndices);
 			metadata.Write(payloadWriter);
 			directory.Write(payloadWriter);
 			stringTable.Write(payloadWriter);
