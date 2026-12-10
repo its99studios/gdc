@@ -87,7 +87,7 @@ public sealed class GDCProjectValidatorTests
 				CreateDialogue("start", new GDCSwitchInstruction("target")),
 				CreateDialogue("target")
 			]);
-		GDCBytecodeFile child = CreateCharacter("Child", "Parent");
+		GDCBytecodeFile child = new(GDCBytecodeVersion.CURRENT, "Child", [], ["Parent"]);
 
 		GDCProjectValidationResult result = new GDCProjectValidator().Validate([child, parent]);
 
