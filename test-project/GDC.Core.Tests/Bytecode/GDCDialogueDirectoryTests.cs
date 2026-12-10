@@ -15,6 +15,7 @@ public class GDCDialogueDirectoryTests
 
 		Assert.Equal(0UL, first.dialogueId);
 		Assert.Equal(3UL, first.dialogueIdentifierStringIndex);
+		Assert.Equal(0UL, first.speakerOverrideStringIndexPlusOne);
 		Assert.Equal(1UL, second.dialogueId);
 		Assert.Equal(4UL, second.dialogueIdentifierStringIndex);
 		Assert.Equal(2, directory.count);
@@ -33,7 +34,7 @@ public class GDCDialogueDirectoryTests
 		directory.Write(writer);
 
 		Assert.Equal(
-			new byte[] { 0x00, 0x00, 0x00, 0x0C, 0x01, 0x00, 0x0C, 0xAC, 0x02 },
+			new byte[] { 0x00, 0x00, 0x00, 0x00, 0x0C, 0x01, 0x00, 0x00, 0x0C, 0xAC, 0x02 },
 			stream.ToArray());
 	}
 
