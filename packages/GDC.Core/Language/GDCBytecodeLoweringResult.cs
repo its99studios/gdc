@@ -15,7 +15,7 @@ public sealed class GDCBytecodeLoweringResult
 		ArgumentNullException.ThrowIfNull(dialogues);
 		ArgumentNullException.ThrowIfNull(diagnostics);
 
-		this.dialogues = dialogues.ToArray();
-		this.diagnostics = diagnostics.ToArray();
+		this.dialogues = Array.AsReadOnly(dialogues.ToArray());
+		this.diagnostics = Array.AsReadOnly(diagnostics.ToArray());
 	}
 }
