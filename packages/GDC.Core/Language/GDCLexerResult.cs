@@ -13,7 +13,7 @@ public sealed class GDCLexerResult
 		ArgumentNullException.ThrowIfNull(tokens);
 		ArgumentNullException.ThrowIfNull(diagnostics);
 
-		this.tokens = tokens.ToArray();
-		this.diagnostics = diagnostics.ToArray();
+		this.tokens = Array.AsReadOnly(tokens.ToArray());
+		this.diagnostics = Array.AsReadOnly(diagnostics.ToArray());
 	}
 }
