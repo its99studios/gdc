@@ -83,7 +83,8 @@ public class GDCInstructionWriterTests
 
 		new GDCInstructionWriter().Write(binaryWriter, instruction, new GDCStringTable());
 		byte flags = (byte)(1 | ((byte)unit << 2));
-		Assert.Equal(new byte[] { (byte)GDCOpcode.Say, 0x00, flags, .. BitConverter.GetBytes(60u) }, stream.ToArray());
+		byte[] expected = [(byte)GDCOpcode.Say, 0x00, flags, .. BitConverter.GetBytes(60u)];
+		Assert.Equal(expected, stream.ToArray());
 	}
 
 	[Fact]
