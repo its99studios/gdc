@@ -17,7 +17,7 @@ public sealed class GDCParseResult
 		ArgumentNullException.ThrowIfNull(diagnostics);
 		ArgumentNullException.ThrowIfNull(lexerDiagnostics);
 		this.file = file;
-		this.diagnostics = diagnostics.ToArray();
-		this.lexerDiagnostics = lexerDiagnostics.ToArray();
+		this.diagnostics = Array.AsReadOnly(diagnostics.ToArray());
+		this.lexerDiagnostics = Array.AsReadOnly(lexerDiagnostics.ToArray());
 	}
 }
