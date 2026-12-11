@@ -12,6 +12,6 @@ public sealed class GDCCompilationResult
 	{
 		ArgumentNullException.ThrowIfNull(diagnostics);
 		this.bytecode = bytecode?.ToArray();
-		this.diagnostics = diagnostics.ToArray();
+		this.diagnostics = Array.AsReadOnly(diagnostics.ToArray());
 	}
 }
