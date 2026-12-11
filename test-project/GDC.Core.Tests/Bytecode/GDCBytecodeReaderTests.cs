@@ -380,4 +380,20 @@ public class GDCBytecodeReaderTests
 	{
 		public override bool CanRead => false;
 	}
+	[Fact]
+	public void Read_ReturnedDialogueCollectionsCannotBeModifiedThroughExposedInterfaces()
+	{
+		using MemoryStream stream = new();
+		GDCBytecodeDialogue dialogue = new([new GDCEndInstruction()], "greeting");
+		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT);
+		stream.Position = 0;
+
+		GDCBytecodeFile file = new GDCBytecodeReader().Read(stream);
+		GDCBytecodeDialogue result = Assert.Single(file.dialogues);
+
+		Assert.IsNotType<List<GDCBytecodeDialogue>>(file.dialogues);
+		Assert.IsNotType<List<GDCInstruction>>(result.instructions);
+		Assert.Single(result.instructions);
+	}
+
 }
