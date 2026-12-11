@@ -22,6 +22,19 @@ public class GDCDialogueDirectoryTests
 	}
 
 	[Fact]
+	public void Entries_CannotBeModifiedThroughExposedInterface()
+	{
+		GDCDialogueDirectory directory = new();
+		directory.Add(3, 0, 12);
+
+		Assert.IsNotType<List<GDCDialogueDirectory.GDCDialogueDirectoryEntry>>(directory.entries);
+		Assert.Throws<NotSupportedException>(() =>
+			((IList<GDCDialogueDirectory.GDCDialogueDirectoryEntry>)directory.entries).Add(
+				directory.entries[0]));
+		Assert.Single(directory.entries);
+	}
+
+	[Fact]
 	public void Write_UsesUnsignedLeb128ForEachEntryField()
 	{
 		GDCDialogueDirectory directory = new();
