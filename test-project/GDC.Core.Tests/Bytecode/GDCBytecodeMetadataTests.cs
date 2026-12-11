@@ -53,6 +53,15 @@ public class GDCBytecodeMetadataTests
 	}
 
 	[Fact]
+	public void Read_WhenParentCountIsLargeButPayloadIsShort_ThrowsEndOfStreamException()
+	{
+		using MemoryStream stream = new([0x00, 0x00, 0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0x07]);
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<EndOfStreamException>(() => GDCBytecodeMetadata.Read(reader));
+	}
+
+	[Fact]
 	public void Write_WhenWriterIsNull_ThrowsArgumentNullException()
 	{
 		GDCBytecodeMetadata metadata = new(1, 1, 0);
