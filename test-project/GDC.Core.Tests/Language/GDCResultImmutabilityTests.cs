@@ -11,10 +11,11 @@ public class GDCResultImmutabilityTests
 	public void LexerResult_CollectionsCannotBeModifiedThroughExposedInterfaces()
 	{
 		GDCToken token = new(GDCTokenType.EOF, "", null, 1, 1);
-		GDCLexerResult result = new([token], []);
+		GDCLexerDiagnostic diagnostic = new("LEX001", "test", 1, 1);
+		GDCLexerResult result = new([token], [diagnostic]);
 
 		AssertReadOnly(result.tokens, token);
-		AssertReadOnly(result.diagnostics, new GDCLexerDiagnostic("LEX001", "test", 1, 1));
+		AssertReadOnly(result.diagnostics, diagnostic);
 	}
 
 	[Fact]
