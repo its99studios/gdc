@@ -42,7 +42,7 @@ public class GDCBytecodeMetadata
 		if (parentCount > int.MaxValue)
 			throw new InvalidDataException("The parent character count exceeds the supported limit.");
 
-		List<ulong> parentIndices = new((int)parentCount);
+		List<ulong> parentIndices = [];
 		for (ulong i = 0; i < parentCount; i++)
 			parentIndices.Add(LEB128.ReadUnsigned(reader));
 
