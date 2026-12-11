@@ -1,10 +1,10 @@
-*From v2.0 onward, the plugin uses the .gdc2 extension for dialogue scripts.*
+*For v2.0, the plugin uses the .gdc2 extension for dialogue scripts.*
 # GDC - Godot Dialogue Compositor
 ![Icon is Godot but pink ;)](export/icon.svg)
 
 GDC is a **language and runtime made for handling dialogue in Godot**. It has syntax similar to GDScript and integrates perfectly into Godot.
 
-```
+``` GDScript
 character ExampleGuy
 
 # 1 GDC file can contain multiple conversations for a character!
@@ -30,6 +30,23 @@ dialogue introduction:
 	
 	end
 ```
-# Backwards Compatability
 
-New GDC features will be backported for the past 2 generations.
+# Selecting a Package
+There are two packages of GDC: `Native` and `Mono`.
+
+**Select `Native` for Godot using GDScript.**
+
+**Select `Mono` for Godot projects using C#.**
+
+# Current Support
+
+## Backwards Compatibility
+
+New GDC features will be backported for the past 2 major versions.
+
+## Support Table
+
+| Version | Current Status | End of Support | Godot Version(s) |
+|---|---|---|---|
+| v2 | 🟢 Newest | v5 | ^4.8-stable |
+| v1 | 🟡 Backporting | v4 | 4.8.dev6 |
