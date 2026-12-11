@@ -33,6 +33,6 @@ public class GDCBytecodeFile
 		this.bytecodeVersion = bytecodeVersion;
 		this.characterName = characterName;
 		this.parents = Array.AsReadOnly(parentList);
-		this.dialogues = Array.AsReadOnly(dialogueList);
+		this.dialogues = Array.AsReadOnly(dialogueList.ToArray());
 	}
 }
