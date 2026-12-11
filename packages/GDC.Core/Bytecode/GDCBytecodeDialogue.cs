@@ -21,6 +21,6 @@ public class GDCBytecodeDialogue
 
 		this.identifier = identifier;
 		this.speakerOverride = speakerOverride;
-		this.instructions = Array.AsReadOnly(instructionList);
+		this.instructions = Array.AsReadOnly(instructionList.ToArray());
 	}
 }
