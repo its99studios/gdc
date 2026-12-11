@@ -3,9 +3,15 @@ namespace GDC.Core.Bytecode;
 public class GDCDialogueDirectory
 {
 	private readonly List<GDCDialogueDirectoryEntry> _entries = [];
+	private readonly IReadOnlyList<GDCDialogueDirectoryEntry> _readOnlyEntries;
+
+	public GDCDialogueDirectory()
+	{
+		_readOnlyEntries = _entries.AsReadOnly();
+	}
 
 	public int count => _entries.Count;
-	public IReadOnlyList<GDCDialogueDirectoryEntry> entries => _entries;
+	public IReadOnlyList<GDCDialogueDirectoryEntry> entries => _readOnlyEntries;
 
 	public GDCDialogueDirectoryEntry Add(
 		ulong dialogueIdentifierStringIndex,
