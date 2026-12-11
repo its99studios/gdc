@@ -64,6 +64,26 @@ public sealed class GDCBytecodeLowererTests
 	}
 
 	[Fact]
+	public void Lower_MapsFrameBasedAutoAdvance()
+	{
+		GDCFileSyntax file = new("Player",
+		[
+			new GDCDialogueSyntax("start",
+			[
+				new GDCSaySyntax("Process", null, 60, _location, GDCWaitUnitSyntax.FRAMES),
+				new GDCSaySyntax("Physics", null, 30, _location, GDCWaitUnitSyntax.PHYSICS_FRAMES)
+			], _location)
+		], _location);
+
+		GDCBytecodeLoweringResult result = new GDCBytecodeLowerer().Lower(file);
+		Assert.True(result.is_valid);
+		GDCSayInstruction[] says = result.dialogues[0].instructions.Cast<GDCSayInstruction>().ToArray();
+		Assert.Collection(says,
+			say => { Assert.Equal(GDCWaitUnit.Frames, say.auto_advance_unit); Assert.Equal(60u, say.auto_advance_frames); },
+			say => { Assert.Equal(GDCWaitUnit.PhysicsFrames, say.auto_advance_unit); Assert.Equal(30u, say.auto_advance_frames); });
+	}
+
+	[Fact]
 	public void Lower_MapsPhysicsFrameWait()
 	{
 		GDCFileSyntax file = new("Player",

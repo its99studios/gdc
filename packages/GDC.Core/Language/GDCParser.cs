@@ -157,12 +157,31 @@ public sealed class GDCParser
 			{
 				GDCToken? number = ConsumeToken(GDCTokenType.NUMBER, "Expected an auto-advance duration.");
 				double? duration = ParseNumber(number);
+				GDCWaitUnitSyntax unit = GDCWaitUnitSyntax.SECONDS;
+				bool validUnit = true;
+				if (Match(GDCTokenType.IDENTIFIER))
+				{
+					unit = Previous.lexeme switch
+					{
+						"f" => GDCWaitUnitSyntax.FRAMES,
+						"pf" => GDCWaitUnitSyntax.PHYSICS_FRAMES,
+						_ => GDCWaitUnitSyntax.SECONDS
+					};
+					if (Previous.lexeme is not ("f" or "pf"))
+					{
+						validUnit = false;
+						Report("PAR018", "Supported autoadvance suffixes are 'f' for process frames and 'pf' for physics frames.", Previous);
+					}
+				}
 				if (duration is not null)
 				{
 					if (instructions.Count == 0 || instructions[^1] is not GDCSaySyntax previous || previous.autoAdvance.HasValue)
 						Report("PAR005", "'autoadvance' must follow a 'say' instruction and may only be specified once.", token);
-					else
-						instructions[^1] = new GDCSaySyntax(previous.text, previous.speakerOverride, duration, previous.location);
+					else if (validUnit)
+					{
+						try { instructions[^1] = new GDCSaySyntax(previous.text, previous.speakerOverride, duration, previous.location, unit); }
+						catch (ArgumentOutOfRangeException) { Report("PAR019", "Frame auto-advance durations must be whole numbers within the uint range.", token); }
+					}
 				}
 				ConsumeLineEnd();
 			}

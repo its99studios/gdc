@@ -69,7 +69,10 @@ public class GDCInstructionWriter
 		byte flags = 0;
 
 		if (instruction.has_auto_advance)
+		{
 			flags |= 1 << 0;
+			flags |= (byte)((byte)instruction.auto_advance_unit << 2);
+		}
 
 		if (hasSpeakerOverride)
 			flags |= 1 << 1;
@@ -82,7 +85,15 @@ public class GDCInstructionWriter
 			LEB128.WriteUnsigned(writer, speakerIndex);
 
 		if (instruction.has_auto_advance)
-			writer.Write(instruction.auto_advance_seconds);
+		{
+			switch (instruction.auto_advance_unit)
+			{
+				case GDCWaitUnit.Seconds: writer.Write(instruction.auto_advance_seconds); break;
+				case GDCWaitUnit.Frames:
+				case GDCWaitUnit.PhysicsFrames: writer.Write(instruction.auto_advance_frames); break;
+				default: throw new InvalidOperationException($"Auto-advance unit '{instruction.auto_advance_unit}' is not supported.");
+			}
+		}
 	}
 
 	private static void WriteSetSpeaker(

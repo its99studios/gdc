@@ -70,7 +70,7 @@ public class GDCInstructionReader
 		string text = ReadString(reader, stringTable, GDCStringTable.DIALOGUE_TEXT);
 		byte flags = reader.ReadByte();
 
-		if ((flags & 0xFC) != 0)
+		if ((flags & 0xF0) != 0)
 			throw new InvalidDataException($"The Say instruction contains unknown flags: 0x{flags:X2}.");
 
 		string speakerOverride = (flags & (1 << 1)) != 0
@@ -78,15 +78,33 @@ public class GDCInstructionReader
 			: string.Empty;
 
 		bool hasAutoAdvance = (flags & (1 << 0)) != 0;
-		float autoAdvanceSeconds = hasAutoAdvance ? reader.ReadSingle() : 0.0f;
+		GDCWaitUnit autoAdvanceUnit = (GDCWaitUnit)((flags >> 2) & 0x03);
 
-		if (hasAutoAdvance && (!float.IsFinite(autoAdvanceSeconds) || autoAdvanceSeconds < 0.0f))
-			throw new InvalidDataException("The Say instruction contains an invalid auto-advance duration.");
+		if (!hasAutoAdvance && autoAdvanceUnit != GDCWaitUnit.Seconds)
+			throw new InvalidDataException("The Say instruction specifies an auto-advance unit without an auto-advance duration.");
+		if (autoAdvanceUnit is not (GDCWaitUnit.Seconds or GDCWaitUnit.Frames or GDCWaitUnit.PhysicsFrames))
+			throw new InvalidDataException($"Unknown Say auto-advance time unit: 0x{(byte)autoAdvanceUnit:X2}.");
+
+		float autoAdvanceSeconds = 0.0f;
+		uint autoAdvanceFrames = 0;
+		if (hasAutoAdvance)
+		{
+			if (autoAdvanceUnit == GDCWaitUnit.Seconds)
+			{
+				autoAdvanceSeconds = reader.ReadSingle();
+				if (!float.IsFinite(autoAdvanceSeconds) || autoAdvanceSeconds < 0.0f)
+					throw new InvalidDataException("The Say instruction contains an invalid auto-advance duration.");
+			}
+			else
+				autoAdvanceFrames = reader.ReadUInt32();
+		}
 
 		return new GDCSayInstruction(text, speakerOverride)
 		{
 			has_auto_advance = hasAutoAdvance,
-			auto_advance_seconds = autoAdvanceSeconds
+			auto_advance_unit = autoAdvanceUnit,
+			auto_advance_seconds = autoAdvanceSeconds,
+			auto_advance_frames = autoAdvanceFrames
 		};
 	}
 

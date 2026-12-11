@@ -27,6 +27,21 @@ public sealed class GDCParserTests
 		Assert.IsType<GDCEndSyntax>(dialogue.instructions[3]);
 	}
 
+	[Theory]
+	[InlineData("autoadvance 1.5", GDCWaitUnitSyntax.SECONDS, 1.5)]
+	[InlineData("autoadvance 60f", GDCWaitUnitSyntax.FRAMES, 60)]
+	[InlineData("autoadvance 60pf", GDCWaitUnitSyntax.PHYSICS_FRAMES, 60)]
+	public void ParsesAutoAdvanceUnits(string command, GDCWaitUnitSyntax expectedUnit, double expectedDuration)
+	{
+		GDCParseResult result = new GDCParser().Parse(
+			$"character Player\ndialogue greeting:\n\tsay \"Hello!\"\n\t{command}\n\tend\n");
+
+		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
+		GDCSaySyntax say = Assert.IsType<GDCSaySyntax>(result.file!.dialogues[0].instructions[0]);
+		Assert.Equal(expectedUnit, say.autoAdvanceUnit);
+		Assert.Equal(expectedDuration, say.autoAdvance);
+	}
+
 	[Fact]
 	public void ParsesPhysicsFrameWait()
 	{

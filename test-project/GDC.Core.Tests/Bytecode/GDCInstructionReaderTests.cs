@@ -36,6 +36,24 @@ public class GDCInstructionReaderTests
 			});
 	}
 
+	[Theory]
+	[InlineData(GDCWaitUnit.Frames)]
+	[InlineData(GDCWaitUnit.PhysicsFrames)]
+	public void Read_SayInstruction_RestoresFrameBasedAutoAdvance(GDCWaitUnit unit)
+	{
+		byte flags = (byte)(1 | ((byte)unit << 2));
+		AssertInstruction(
+			[0x01, 0x00, flags, .. BitConverter.GetBytes(60u)],
+			[(GDCStringTable.DIALOGUE_TEXT, "Hello")],
+			instruction =>
+			{
+				GDCSayInstruction say = Assert.IsType<GDCSayInstruction>(instruction);
+				Assert.True(say.has_auto_advance);
+				Assert.Equal(unit, say.auto_advance_unit);
+				Assert.Equal(60u, say.auto_advance_frames);
+			});
+	}
+
 	[Fact]
 	public void Read_SetSpeakerInstruction_RestoresSpeaker()
 	{

@@ -95,19 +95,27 @@ public sealed class GDCBytecodeLowerer
 
 		if (syntax.autoAdvance.HasValue)
 		{
-			float seconds = (float)syntax.autoAdvance.Value;
-
-			if (!float.IsFinite(seconds))
-			{
-				Report(
-					"LWR003",
-					"Automatic advance duration exceeds the range supported by GDCB float32 values.",
-					syntax.location);
-				return instruction;
-			}
-
 			instruction.has_auto_advance = true;
-			instruction.auto_advance_seconds = seconds;
+			instruction.auto_advance_unit = syntax.autoAdvanceUnit switch
+			{
+				GDCWaitUnitSyntax.SECONDS => GDCWaitUnit.Seconds,
+				GDCWaitUnitSyntax.FRAMES => GDCWaitUnit.Frames,
+				GDCWaitUnitSyntax.PHYSICS_FRAMES => GDCWaitUnit.PhysicsFrames,
+				_ => throw new InvalidOperationException($"Auto-advance unit '{syntax.autoAdvanceUnit}' is not supported.")
+			};
+
+			if (instruction.auto_advance_unit == GDCWaitUnit.Seconds)
+			{
+				float seconds = (float)syntax.autoAdvance.Value;
+				if (!float.IsFinite(seconds))
+				{
+					Report("LWR003", "Automatic advance duration exceeds the range supported by GDCB float32 values.", syntax.location);
+					return new GDCSayInstruction(syntax.text, syntax.speakerOverride ?? string.Empty);
+				}
+				instruction.auto_advance_seconds = seconds;
+			}
+			else
+				instruction.auto_advance_frames = checked((uint)syntax.autoAdvance.Value);
 		}
 
 		return instruction;

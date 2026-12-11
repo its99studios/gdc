@@ -67,6 +67,25 @@ public class GDCInstructionWriterTests
 		Assert.Equal(expected, stream.ToArray());
 	}
 
+	[Theory]
+	[InlineData(GDCWaitUnit.Frames)]
+	[InlineData(GDCWaitUnit.PhysicsFrames)]
+	public void Write_SayInstructionWithFrameAutoAdvance_WritesUnitAndUInt32Duration(GDCWaitUnit unit)
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter binaryWriter = new(stream);
+		GDCSayInstruction instruction = new("Hello")
+		{
+			has_auto_advance = true,
+			auto_advance_unit = unit,
+			auto_advance_frames = 60
+		};
+
+		new GDCInstructionWriter().Write(binaryWriter, instruction, new GDCStringTable());
+		byte flags = (byte)(1 | ((byte)unit << 2));
+		Assert.Equal(new byte[] { (byte)GDCOpcode.Say, 0x00, flags, .. BitConverter.GetBytes(60u) }, stream.ToArray());
+	}
+
 	[Fact]
 	public void Write_SayInstructionWithBothOptionalFields_WritesBothFields()
 	{
