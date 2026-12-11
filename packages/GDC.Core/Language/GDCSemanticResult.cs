@@ -8,6 +8,6 @@ public sealed class GDCSemanticResult
 	public GDCSemanticResult(IEnumerable<GDCSemanticDiagnostic> diagnostics)
 	{
 		ArgumentNullException.ThrowIfNull(diagnostics);
-		this.diagnostics = diagnostics.ToArray();
+		this.diagnostics = Array.AsReadOnly(diagnostics.ToArray());
 	}
 }
