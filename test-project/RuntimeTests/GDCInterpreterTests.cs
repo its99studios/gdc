@@ -799,6 +799,53 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void StopWithError_ReturnsMostRecentErrorAndFinishes()
+    {
+        GDCInterpreter interpreter = new();
+        string? finishedIdentifier = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(identifier => finishedIdentifier = identifier));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption("Only option")
+                ])),
+            "intro");
+
+        interpreter.SelectChoice(4);
+        string? error = interpreter.StopWithError();
+
+        AssertThat(error).IsEqual("Choice index '4' is outside the available range.");
+        AssertThat(interpreter.lastError).IsEqual(error);
+        AssertThat(finishedIdentifier).IsEqual("intro");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Start_NewDialogue_ClearsPreviousError()
+    {
+        GDCInterpreter interpreter = new();
+
+        interpreter.SetAdvanceInput("gdc_missing_test_action");
+        AssertThat(interpreter.lastError).IsNotNull();
+
+        interpreter.Start(
+            CreateFileWithInstructions(new GDCSayInstruction("Hello!")),
+            "intro");
+
+        AssertThat(interpreter.lastError).IsNull();
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void End_EmitsDialogueFinished()
     {
         GDCInterpreter interpreter = new();
