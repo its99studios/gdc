@@ -10,6 +10,8 @@ public partial class GDCInterpreter : Node
     private GDCBytecodeFile? _file;
     private string _advanceInput = string.Empty;
     private bool _isPaused;
+    private GDCExecutionStatus _statusBeforePause;
+    private double _remainingPauseSeconds;
     private GDCWaitUnit _timerUnit;
     private double _remainingTimerSeconds;
     private uint _remainingTimerFrames;
@@ -42,6 +44,33 @@ public partial class GDCInterpreter : Node
     [Signal]
     public delegate void ExecutionErrorEventHandler(string message);
 
+    public void Pause(double duration = 0)
+    {
+        if (_state.status == GDCExecutionStatus.Stopped || _isPaused)
+            return;
+
+        if (!double.IsFinite(duration) || duration < 0)
+            throw new ArgumentOutOfRangeException(nameof(duration), "Pause duration must be finite and nonnegative.");
+
+        _statusBeforePause = _state.status;
+        _remainingPauseSeconds = duration;
+        _isPaused = true;
+        _state.status = GDCExecutionStatus.Paused;
+    }
+
+    public void Resume()
+    {
+        if (!_isPaused)
+            return;
+
+        _isPaused = false;
+        _remainingPauseSeconds = 0;
+        _state.status = _statusBeforePause;
+
+        if (_state.status == GDCExecutionStatus.Running)
+            ProcessInstructions();
+    }
+
     public void SetAdvanceInput(string input)
     {
         ArgumentNullException.ThrowIfNull(input);
@@ -65,6 +94,17 @@ public partial class GDCInterpreter : Node
 
     public override void _Process(double delta)
     {
+        if (_isPaused)
+        {
+            if (_remainingPauseSeconds > 0)
+            {
+                _remainingPauseSeconds -= delta;
+                if (_remainingPauseSeconds <= 0)
+                    Resume();
+            }
+            return;
+        }
+
         if (_timerUnit == GDCWaitUnit.Seconds && _state.status == GDCExecutionStatus.WaitingForTimer)
         {
             _remainingTimerSeconds -= delta;
@@ -91,7 +131,7 @@ public partial class GDCInterpreter : Node
 
     public override void _PhysicsProcess(double delta)
     {
-        if (_state.status != GDCExecutionStatus.WaitingForTimer ||
+        if (_isPaused || _state.status != GDCExecutionStatus.WaitingForTimer ||
             _timerUnit != GDCWaitUnit.PhysicsFrames)
         {
             return;
@@ -166,6 +206,7 @@ public partial class GDCInterpreter : Node
 
         _remainingTimerSeconds = 0;
         _remainingTimerFrames = 0;
+        _remainingPauseSeconds = 0;
         _isPaused = false;
 
         _file = file;
@@ -312,6 +353,10 @@ public partial class GDCInterpreter : Node
 
         _state.executionStack.Clear();
         _state.availableChoices.Clear();
+        _isPaused = false;
+        _remainingPauseSeconds = 0;
+        _remainingTimerSeconds = 0;
+        _remainingTimerFrames = 0;
         _state.status = GDCExecutionStatus.Stopped;
         EmitSignal(SignalName.DialogueFinished, identifier);
     }
@@ -320,6 +365,10 @@ public partial class GDCInterpreter : Node
     {
         _state.executionStack.Clear();
         _state.availableChoices.Clear();
+        _isPaused = false;
+        _remainingPauseSeconds = 0;
+        _remainingTimerSeconds = 0;
+        _remainingTimerFrames = 0;
         _state.status = GDCExecutionStatus.Stopped;
         EmitSignal(SignalName.ExecutionError, message);
         EmitSignal(SignalName.DialogueFinished, _state.currentDialogue?.identifier ?? string.Empty);
