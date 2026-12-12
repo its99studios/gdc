@@ -10,8 +10,8 @@ public partial class GDCInterpreter : Node
     private GDCBytecodeFile? _file;
     private string _advanceInput = string.Empty;
     private bool _isPaused;
-    private Timer? _waitTimer;
-    private Timer? _pauseTimer;
+    private Godot.Timer? _waitTimer;
+    private Godot.Timer? _pauseTimer;
     private double _remainingTimerDuration;
     private int _timerGeneration;
 
