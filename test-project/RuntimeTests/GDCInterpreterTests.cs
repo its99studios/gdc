@@ -91,7 +91,14 @@ public sealed class GDCInterpreterTests
             GDCInterpreter.SignalName.ExecutionError,
             Callable.From<string>(message => errorMessage = message));
 
-        GDCBytecodeFile file = CreateFile("intro", "other");
+        GDCBytecodeFile file = new(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues:
+            [
+                new GDCBytecodeDialogue([new GDCSayInstruction("Hello!")], "intro"),
+                new GDCBytecodeDialogue([new GDCSayInstruction("Goodbye!")], "other")
+            ]);
         interpreter.Start(file, "intro");
         interpreter.Start(file, "other");
 
