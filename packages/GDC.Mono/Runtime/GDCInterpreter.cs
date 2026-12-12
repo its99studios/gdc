@@ -10,10 +10,9 @@ public partial class GDCInterpreter : Node
     private GDCBytecodeFile? _file;
     private string _advanceInput = string.Empty;
     private bool _isPaused;
-    private Godot.Timer? _waitTimer;
-    private Godot.Timer? _pauseTimer;
-    private double _remainingTimerDuration;
-    private int _timerGeneration;
+    private GDCWaitUnit _timerUnit;
+    private double _remainingTimerSeconds;
+    private uint _remainingTimerFrames;
 
     [Signal]
     public delegate void DialogueStartedEventHandler(string identifier);
@@ -72,8 +71,43 @@ public partial class GDCInterpreter : Node
             return;
         }
 
-        if (Input.IsActionJustPressed(_advanceInput))
+        if (_timerUnit == GDCWaitUnit.Seconds && _state.status == GDCExecutionStatus.WaitingForTimer)
+        {
+            _remainingTimerSeconds -= delta;
+
+            if (_remainingTimerSeconds <= 0)
+                CompleteTimer();
+        }
+        else if (_timerUnit == GDCWaitUnit.Frames && _state.status == GDCExecutionStatus.WaitingForTimer)
+        {
+            if (_remainingTimerFrames > 0)
+                _remainingTimerFrames--;
+
+            if (_remainingTimerFrames == 0)
+                CompleteTimer();
+        }
+
+        if (_state.status == GDCExecutionStatus.WaitingForInput &&
+            !string.IsNullOrEmpty(_advanceInput) &&
+            Input.IsActionJustPressed(_advanceInput))
+        {
             Advance();
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_state.status != GDCExecutionStatus.WaitingForTimer ||
+            _timerUnit != GDCWaitUnit.PhysicsFrames)
+        {
+            return;
+        }
+
+        if (_remainingTimerFrames > 0)
+            _remainingTimerFrames--;
+
+        if (_remainingTimerFrames == 0)
+            CompleteTimer();
     }
 
     private void Advance()
@@ -116,12 +150,8 @@ public partial class GDCInterpreter : Node
             return;
         }
 
-        _timerGeneration++;
-        _waitTimer?.Stop();
-        _pauseTimer?.Stop();
-        _waitTimer = null;
-        _pauseTimer = null;
-        _remainingTimerDuration = 0;
+        _remainingTimerSeconds = 0;
+        _remainingTimerFrames = 0;
         _isPaused = false;
 
         _file = file;
@@ -169,13 +199,23 @@ public partial class GDCInterpreter : Node
                 if (!string.IsNullOrEmpty(say.speaker_override))
                     _state.currentSpeaker = say.speaker_override;
 
-                _state.status = GDCExecutionStatus.WaitingForInput;
                 EmitSignal(
                     SignalName.DialogueLineRequested,
                     say.text,
                     _state.currentSpeaker,
                     say.has_auto_advance,
-                    say.auto_advance_seconds);
+                    say.has_auto_advance && say.auto_advance_unit == GDCWaitUnit.Seconds
+                        ? say.auto_advance_seconds
+                        : 0.0);
+
+                if (say.has_auto_advance)
+                    BeginTimer(say.auto_advance_unit, say.auto_advance_seconds, say.auto_advance_frames);
+                else
+                    _state.status = GDCExecutionStatus.WaitingForInput;
+                break;
+
+            case GDCWaitInstruction wait:
+                BeginTimer(wait.unit, wait.seconds, wait.frames);
                 break;
 
             case GDCSetSpeakerInstruction setSpeaker:
@@ -194,6 +234,28 @@ public partial class GDCInterpreter : Node
                 StopWithError($"Unsupported instruction type: {instruction.GetType().Name}.");
                 break;
         }
+    }
+
+    private void BeginTimer(GDCWaitUnit unit, double seconds, uint frames)
+    {
+        _timerUnit = unit;
+        _remainingTimerSeconds = seconds;
+        _remainingTimerFrames = frames;
+        _state.status = GDCExecutionStatus.WaitingForTimer;
+
+        if ((unit == GDCWaitUnit.Seconds && seconds <= 0) || frames == 0)
+            CompleteTimer();
+    }
+
+    private void CompleteTimer()
+    {
+        if (_state.status != GDCExecutionStatus.WaitingForTimer)
+            return;
+
+        _remainingTimerSeconds = 0;
+        _remainingTimerFrames = 0;
+        _state.status = GDCExecutionStatus.Running;
+        ProcessInstructions();
     }
 
     private void FinishDialogue()
