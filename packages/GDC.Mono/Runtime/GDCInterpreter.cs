@@ -65,12 +65,6 @@ public partial class GDCInterpreter : Node
 
     public override void _Process(double delta)
     {
-        if (_state.status != GDCExecutionStatus.WaitingForInput ||
-            string.IsNullOrEmpty(_advanceInput))
-        {
-            return;
-        }
-
         if (_timerUnit == GDCWaitUnit.Seconds && _state.status == GDCExecutionStatus.WaitingForTimer)
         {
             _remainingTimerSeconds -= delta;
