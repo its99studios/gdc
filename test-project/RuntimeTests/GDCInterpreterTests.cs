@@ -368,6 +368,108 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void Choice_EmitsOptionsAndWaitsForSelection()
+    {
+        GDCInterpreter interpreter = new();
+        List<string> options = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ChoiceRequested,
+            Callable.From<Godot.Collections.Array<string>>(
+                values => options.AddRange(values)));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption("First"),
+                    new GDCChoiceOption("Second")
+                ])),
+            "intro");
+
+        AssertThat(options).ContainsExactly("First", "Second");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void SelectChoice_ExecutesSelectedOptionAndResumesParentDialogue()
+    {
+        GDCInterpreter interpreter = new();
+        string? eventIdentifier = null;
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.EventRequested,
+            Callable.From<string>(identifier => eventIdentifier = identifier));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption(
+                        "First",
+                        [new GDCEventInstruction("first_selected")]),
+                    new GDCChoiceOption(
+                        "Second",
+                        [new GDCEventInstruction("second_selected")])
+                ]),
+                new GDCSayInstruction("Parent continues.")),
+            "intro");
+
+        interpreter.SelectChoice(1);
+
+        AssertThat(eventIdentifier).IsEqual("second_selected");
+        AssertThat(lineText).IsEqual("Parent continues.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void SelectChoice_WithInvalidIndex_EmitsExecutionErrorAndKeepsWaiting()
+    {
+        GDCInterpreter interpreter = new();
+        string? errorMessage = null;
+        string? eventIdentifier = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.EventRequested,
+            Callable.From<string>(identifier => eventIdentifier = identifier));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption(
+                        "Only option",
+                        [new GDCEventInstruction("selected")])
+                ])),
+            "intro");
+
+        interpreter.SelectChoice(1);
+
+        AssertThat(errorMessage).IsEqual(
+            "Choice index '1' is outside the available range.");
+        AssertThat(eventIdentifier).IsNull();
+
+        interpreter.SelectChoice(0);
+
+        AssertThat(eventIdentifier).IsEqual("selected");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void End_EmitsDialogueFinished()
     {
         GDCInterpreter interpreter = new();
