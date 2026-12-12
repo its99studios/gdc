@@ -10,9 +10,9 @@ public sealed class GDCProjectCompilerTests
 	public void Compile_FindsSourcesAnywhereAndPreservesRelativePaths()
 	{
 		using TemporaryProject project = new();
-		project.WriteSource("Characters/Player.gdc2");
-		project.WriteSource("Quests/Main/Introduction.gdc2");
-		project.WriteSource("dialogue/merchant.gdc2");
+		project.WriteSource("Characters/Player.gdc2", CharacterSource("Player"));
+		project.WriteSource("Quests/Main/Introduction.gdc2", CharacterSource("Introduction"));
+		project.WriteSource("dialogue/merchant.gdc2", CharacterSource("Merchant"));
 
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
@@ -30,11 +30,11 @@ public sealed class GDCProjectCompilerTests
 	public void Compile_SkipsGodotGitAndProjectAddonsDirectories()
 	{
 		using TemporaryProject project = new();
-		project.WriteSource("Characters/Player.gdc2");
+		project.WriteSource("Characters/Player.gdc2", CharacterSource("Player"));
 		project.WriteSource(".godot/generated.gdc2");
 		project.WriteSource(".git/hooks/example.gdc2");
 		project.WriteSource("addons/example/plugin.gdc2");
-		project.WriteSource("Characters/addons/Dialogue.gdc2");
+		project.WriteSource("Characters/addons/Dialogue.gdc2", CharacterSource("Dialogue"));
 
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
@@ -160,6 +160,12 @@ dialogue start:
 		Assert.Throws<DirectoryNotFoundException>(() =>
 			new GDCProjectCompiler().Compile(Path.Combine(project.path, "missing")));
 	}
+
+	private static string CharacterSource(string characterName) => $"""
+character {{characterName}}
+dialogue start:
+	end
+""";
 
 	private sealed class TemporaryProject : IDisposable
 	{
