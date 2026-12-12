@@ -64,9 +64,9 @@ public sealed class GDCExecutionFrameTests
 	[Fact]
 	public void Constructor_RejectsNullInstructionEntries()
 	{
-		GDCInstruction?[] instructions = [new GDCEndInstruction(), null];
+		List<GDCInstruction> instructions = [new GDCEndInstruction(), null!];
 
-		Assert.Throws<ArgumentException>(() => new GDCExecutionFrame(instructions!));
+		Assert.Throws<ArgumentException>(() => new GDCExecutionFrame(instructions));
 	}
 
 	[Fact]
