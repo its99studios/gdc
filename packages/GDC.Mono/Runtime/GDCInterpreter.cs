@@ -38,5 +38,8 @@ public partial class GDCInterpreter : Node
     public delegate void DialogueStoppedEventHandler(string identifier);
 
     [Signal]
+    public delegate void DialogueAlreadyRunningEventHandler(string attemptedIdentifier);
+
+    [Signal]
     public delegate void ExecutionErrorEventHandler(string message);
 }
