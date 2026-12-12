@@ -597,6 +597,100 @@ public sealed class GDCInterpreterTests
         interpreter.Free();
     }
 
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Pause_Indefinitely_PreservesWaitingForInputUntilResumed()
+    {
+        GDCInterpreter interpreter = new();
+        List<string> lines = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lines.Add(text)));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCSayInstruction("First line."),
+                new GDCSayInstruction("Second line.")),
+            "intro");
+
+        interpreter.Pause();
+        interpreter._Process(10);
+        interpreter.Resume();
+
+        AssertThat(lines).ContainsExactly("First line.");
+
+        interpreter.SetAdvanceInput(string.Empty);
+        interpreter.SelectChoice(-1);
+        // The dialogue remains waiting for input; a subsequent pause/resume does not advance it.
+        interpreter.Resume();
+
+        AssertThat(lines).ContainsExactly("First line.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Pause_WithDuration_AutoResumes()
+    {
+        GDCInterpreter interpreter = new();
+        List<string> lines = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lines.Add(text)));
+
+        interpreter.Start(
+            CreateFileWithInstructions(new GDCSayInstruction("Waiting.")),
+            "intro");
+
+        interpreter.Pause(1.0);
+        interpreter._Process(0.5);
+        AssertThat(lines).ContainsExactly("Waiting.");
+
+        interpreter._Process(0.5);
+        AssertThat(lines).ContainsExactly("Waiting.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Pause_PreservesRemainingDialogueTimer()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(2.0f),
+                new GDCSayInstruction("After wait.")),
+            "intro");
+
+        interpreter._Process(0.5);
+        interpreter.Pause();
+        interpreter._Process(10);
+        AssertThat(lineText).IsNull();
+
+        interpreter.Resume();
+        interpreter._Process(1.4);
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(0.1);
+        AssertThat(lineText).IsEqual("After wait.");
+
+        interpreter.Free();
+    }
+
     [TestCase]
     [RequireGodotRuntime]
     public void End_EmitsDialogueFinished()
