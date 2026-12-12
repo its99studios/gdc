@@ -948,9 +948,19 @@ dialogue intro:
                 GDCInterpreter.SignalName.DialogueFinished,
                 Callable.From<string>(identifier => finishedIdentifier = identifier));
 
+            string advanceAction = $"gdc_test_advance_{Guid.NewGuid():N}";
+            InputMap.AddAction(advanceAction);
+            interpreter.SetAdvanceInput(advanceAction);
+
             interpreter.Start(loadResult.bytecodeFile, "intro");
 
             AssertThat(lineText).IsEqual("Compiled and loaded successfully.");
+
+            Input.ActionPress(advanceAction);
+            interpreter._Process(0);
+            Input.ActionRelease(advanceAction);
+            InputMap.EraseAction(advanceAction);
+
             AssertThat(finishedIdentifier).IsEqual("intro");
 
             interpreter.Free();
