@@ -36,7 +36,7 @@ jobs:
       - name: Run GDC.Native tests
         env:
           GODOT_BIN: ${{ env.GODOT }}
-        run: "$GODOT_BIN" --headless --path packages/GDC.Native --script res://tests/run.gd
+        run: godot --headless --path packages/GDC.Native --script res://tests/run.gd
 
       - name: Run tests
         env:
