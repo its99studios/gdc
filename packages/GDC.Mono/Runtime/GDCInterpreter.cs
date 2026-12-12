@@ -46,6 +46,9 @@ public partial class GDCInterpreter : Node
     [Signal]
     public delegate void ExecutionErrorEventHandler(string message);
 
+    [Signal]
+    public delegate void ExecutionWarningEventHandler(string message);
+
     public void Pause(double duration = 0)
     {
         if (_state.status == GDCExecutionStatus.Stopped || _isPaused)
@@ -175,7 +178,10 @@ public partial class GDCInterpreter : Node
     public void SelectChoice(int index)
     {
         if (_state.status != GDCExecutionStatus.WaitingForChoice)
+        {
+            RecordWarning("Cannot select a choice because the interpreter is not waiting for one.");
             return;
+        }
 
         if (index < 0 || index >= _state.availableChoices.Count)
         {
@@ -382,7 +388,14 @@ public partial class GDCInterpreter : Node
     private void RecordError(string message)
     {
         lastError = message;
+        GD.PushError(message);
         EmitSignal(SignalName.ExecutionError, message);
+    }
+
+    private void RecordWarning(string message)
+    {
+        GD.PushWarning(message);
+        EmitSignal(SignalName.ExecutionWarning, message);
     }
 
     public string? StopWithError()
