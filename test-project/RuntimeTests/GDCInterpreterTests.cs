@@ -101,12 +101,116 @@ public sealed class GDCInterpreterTests
         interpreter.Free();
     }
 
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Start_WithSayInstruction_EmitsDialogueLine()
+    {
+        GDCInterpreter interpreter = new();
+        string? text = null;
+        string? speaker = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (line, lineSpeaker, _, _) =>
+                {
+                    text = line;
+                    speaker = lineSpeaker;
+                }));
+
+        interpreter.Start(
+            CreateFile(new GDCSayInstruction("Hello!")),
+            "intro");
+
+        AssertThat(text).IsEqual("Hello!");
+        AssertThat(speaker).IsEqual("TestCharacter");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void SetSpeaker_BeforeSay_UsesUpdatedSpeaker()
+    {
+        GDCInterpreter interpreter = new();
+        string? speaker = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (_, lineSpeaker, _, _) => speaker = lineSpeaker));
+
+        interpreter.Start(
+            CreateFile(
+                new GDCSetSpeakerInstruction("Narrator"),
+                new GDCSayInstruction("Hello!")),
+            "intro");
+
+        AssertThat(speaker).IsEqual("Narrator");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Event_BeforeSay_EmitsEventAndContinuesExecution()
+    {
+        GDCInterpreter interpreter = new();
+        string? eventIdentifier = null;
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.EventRequested,
+            Callable.From<string>(identifier => eventIdentifier = identifier));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFile(
+                new GDCEventInstruction("door_opened"),
+                new GDCSayInstruction("The door opens.")),
+            "intro");
+
+        AssertThat(eventIdentifier).IsEqual("door_opened");
+        AssertThat(lineText).IsEqual("The door opens.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void End_EmitsDialogueFinished()
+    {
+        GDCInterpreter interpreter = new();
+        string? finishedIdentifier = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(identifier => finishedIdentifier = identifier));
+
+        interpreter.Start(
+            CreateFile(new GDCEndInstruction()),
+            "intro");
+
+        AssertThat(finishedIdentifier).IsEqual("intro");
+
+        interpreter.Free();
+    }
+
     private static GDCBytecodeFile CreateFile(params string[] dialogueIdentifiers)
+    {
+        return CreateFile(dialogueIdentifiers
+            .Select(identifier => new GDCBytecodeDialogue([], identifier))
+            .ToArray());
+    }
+
+    private static GDCBytecodeFile CreateFile(params GDCInstruction[] instructions)
     {
         return new GDCBytecodeFile(
             bytecodeVersion: 1,
             characterName: "TestCharacter",
-            dialogues: dialogueIdentifiers.Select(
-                identifier => new GDCBytecodeDialogue([], identifier)));
+            dialogues: [new GDCBytecodeDialogue(instructions, "intro")]);
     }
 }
