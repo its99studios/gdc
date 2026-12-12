@@ -93,5 +93,81 @@ public partial class GDCInterpreter : Node
         _state.PushFrame(new GDCExecutionFrame(selectedDialogue.instructions));
 
         EmitSignal(SignalName.DialogueStarted, selectedDialogue.identifier);
+        ProcessInstructions();
+    }
+
+    private void ProcessInstructions()
+    {
+        while (_state.status == GDCExecutionStatus.Running)
+        {
+            GDCExecutionFrame? frame = _state.GetCurrentFrame();
+
+            if (frame is null || frame.isFinished)
+            {
+                _state.PopFrame();
+
+                if (_state.isFinished)
+                    FinishDialogue();
+
+                continue;
+            }
+
+            GDCInstruction? instruction = frame.GetNextInstruction();
+
+            if (instruction is not null)
+                ExecuteInstruction(instruction);
+        }
+    }
+
+    private void ExecuteInstruction(GDCInstruction instruction)
+    {
+        switch (instruction)
+        {
+            case GDCSayInstruction say:
+                if (!string.IsNullOrEmpty(say.speaker_override))
+                    _state.currentSpeaker = say.speaker_override;
+
+                _state.status = GDCExecutionStatus.WaitingForInput;
+                EmitSignal(
+                    SignalName.DialogueLineRequested,
+                    say.text,
+                    _state.currentSpeaker,
+                    say.has_auto_advance,
+                    say.auto_advance_seconds);
+                break;
+
+            case GDCSetSpeakerInstruction setSpeaker:
+                _state.currentSpeaker = setSpeaker.speaker;
+                break;
+
+            case GDCEventInstruction eventInstruction:
+                EmitSignal(SignalName.EventRequested, eventInstruction.identifier);
+                break;
+
+            case GDCEndInstruction:
+                FinishDialogue();
+                break;
+
+            default:
+                StopWithError($"Unsupported instruction type: {instruction.GetType().Name}.");
+                break;
+        }
+    }
+
+    private void FinishDialogue()
+    {
+        string identifier = _state.currentDialogue?.identifier ?? string.Empty;
+
+        _state.executionStack.Clear();
+        _state.status = GDCExecutionStatus.Stopped;
+        EmitSignal(SignalName.DialogueFinished, identifier);
+    }
+
+    private void StopWithError(string message)
+    {
+        _state.executionStack.Clear();
+        _state.status = GDCExecutionStatus.Stopped;
+        EmitSignal(SignalName.ExecutionError, message);
+        EmitSignal(SignalName.DialogueFinished, _state.currentDialogue?.identifier ?? string.Empty);
     }
 }
