@@ -55,7 +55,12 @@ public sealed class GDCProjectCompilerTests
 		string outputPath = project.OutputPath("dialogue/Player.gdcb");
 		Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 		File.WriteAllBytes(outputPath, [1, 2, 3]);
-		File.WriteAllText(sourcePath, "character Player\ndialogue start:\n\tsay \"Hello\" $\n\tend\n");
+		File.WriteAllText(sourcePath, """
+character Player
+dialogue start:
+	say "Hello" $
+	end
+""");
 
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
@@ -72,7 +77,12 @@ public sealed class GDCProjectCompilerTests
 		using TemporaryProject project = new();
 		project.WriteSource("valid/Player.gdc2");
 		string invalidPath = project.WriteSource("invalid/Player.gdc2");
-		File.WriteAllText(invalidPath, "character Player\ndialogue start:\n\tsay \"Hello\" $\n\tend\n");
+		File.WriteAllText(invalidPath, """
+character Player
+dialogue start:
+	say "Hello" $
+	end
+""");
 
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
@@ -120,7 +130,11 @@ public sealed class GDCProjectCompilerTests
 		{
 			string sourcePath = Path.Combine(path, relativePath);
 			Directory.CreateDirectory(Path.GetDirectoryName(sourcePath)!);
-			File.WriteAllText(sourcePath, "character Player\ndialogue start:\n\tend\n");
+			File.WriteAllText(sourcePath, """
+character Player
+dialogue start:
+	end
+""");
 			return sourcePath;
 		}
 
