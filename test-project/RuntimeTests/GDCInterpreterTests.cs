@@ -375,7 +375,7 @@ public sealed class GDCInterpreterTests
 
         interpreter.Connect(
             GDCInterpreter.SignalName.ChoiceRequested,
-            Callable.From<Godot.Collections.Array<string>>(
+            Callable.From<global::Godot.Collections.Array<string>>(
                 values => options.AddRange(values)));
 
         interpreter.Start(
