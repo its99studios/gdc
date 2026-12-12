@@ -201,9 +201,11 @@ public sealed class GDCInterpreterTests
 
     private static GDCBytecodeFile CreateFile(params string[] dialogueIdentifiers)
     {
-        return CreateFile(dialogueIdentifiers
-            .Select(identifier => new GDCBytecodeDialogue([], identifier))
-            .ToArray());
+        return new GDCBytecodeFile(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues: dialogueIdentifiers.Select(
+                identifier => new GDCBytecodeDialogue([], identifier)));
     }
 
     private static GDCBytecodeFile CreateFileWithInstructions(params GDCInstruction[] instructions)
