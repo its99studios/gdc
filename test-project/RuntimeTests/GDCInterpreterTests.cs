@@ -1,0 +1,507 @@
+using Godot;
+using GDC.Mono.Bytecode;
+using GDC.Mono.Runtime;
+using GdUnit4;
+using static GdUnit4.Assertions;
+
+namespace GDC.Mono.Godot.Tests;
+
+[TestSuite]
+public sealed class GDCInterpreterTests
+{
+    [TestCase]
+    [RequireGodotRuntime]
+    public void CanInstantiateInterpreterNode()
+    {
+        GDCInterpreter interpreter = new();
+
+        AssertThat(interpreter).IsNotNull();
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Start_WithExistingDialogue_EmitsDialogueStarted()
+    {
+        GDCInterpreter interpreter = new();
+        string? startedIdentifier = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueStarted,
+            Callable.From<string>(identifier => startedIdentifier = identifier));
+
+        interpreter.Start(CreateFile("intro"), "intro");
+
+        AssertThat(startedIdentifier).IsEqual("intro");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Start_WithNullFile_EmitsExecutionError()
+    {
+        GDCInterpreter interpreter = new();
+        string? errorMessage = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+
+        interpreter.Start(null, "intro");
+
+        AssertThat(errorMessage).IsNotNull();
+        AssertThat(errorMessage).IsEqual("Cannot start a dialogue with a null bytecode file.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Start_WithMissingDialogue_EmitsExecutionError()
+    {
+        GDCInterpreter interpreter = new();
+        string? errorMessage = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+
+        interpreter.Start(CreateFile("intro"), "missing");
+
+        AssertThat(errorMessage).IsEqual(
+            "Dialogue 'missing' was not found in bytecode file for 'TestCharacter'.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Start_WhileDialogueIsRunning_EmitsDialogueAlreadyRunning()
+    {
+        GDCInterpreter interpreter = new();
+        string? attemptedIdentifier = null;
+        string? errorMessage = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueAlreadyRunning,
+            Callable.From<string>(identifier => attemptedIdentifier = identifier));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+
+        GDCBytecodeFile file = new(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues:
+            [
+                new GDCBytecodeDialogue([new GDCSayInstruction("Hello!")], "intro"),
+                new GDCBytecodeDialogue([new GDCSayInstruction("Goodbye!")], "other")
+            ]);
+        interpreter.Start(file, "intro");
+        interpreter.Start(file, "other");
+
+        AssertThat(attemptedIdentifier).IsEqual("other");
+        AssertThat(errorMessage).IsNull();
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Start_WithSayInstruction_EmitsDialogueLine()
+    {
+        GDCInterpreter interpreter = new();
+        string? text = null;
+        string? speaker = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (line, lineSpeaker, _, _) =>
+                {
+                    text = line;
+                    speaker = lineSpeaker;
+                }));
+
+        interpreter.Start(
+            CreateFileWithInstructions(new GDCSayInstruction("Hello!")),
+            "intro");
+
+        AssertThat(text).IsEqual("Hello!");
+        AssertThat(speaker).IsEqual("TestCharacter");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void SetAdvanceInput_WithUnknownAction_EmitsExecutionError()
+    {
+        GDCInterpreter interpreter = new();
+        string? errorMessage = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+
+        interpreter.SetAdvanceInput("gdc_missing_test_action");
+
+        AssertThat(errorMessage).IsEqual(
+            "Input action 'gdc_missing_test_action' does not exist in the Input Map.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void AdvanceInput_WhenPressed_ContinuesDialogue()
+    {
+        const string action = "gdc_test_advance_input";
+
+        if (InputMap.HasAction(action))
+            InputMap.EraseAction(action);
+
+        InputMap.AddAction(action);
+
+        GDCInterpreter interpreter = new();
+        List<string> lines = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lines.Add(text)));
+
+        interpreter.SetAdvanceInput(action);
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCSayInstruction("First line."),
+                new GDCSayInstruction("Second line.")),
+            "intro");
+
+        Input.ActionPress(action);
+        interpreter._Process(0);
+        Input.ActionRelease(action);
+
+        AssertThat(lines).ContainsExactly("First line.", "Second line.");
+
+        interpreter.Free();
+        InputMap.EraseAction(action);
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Wait_Seconds_ResumesAfterDuration()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(1.0f),
+                new GDCSayInstruction("After wait.")),
+            "intro");
+
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(0.5);
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(0.5);
+        AssertThat(lineText).IsEqual("After wait.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Wait_Frames_ResumesAfterFrameCount()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(2),
+                new GDCSayInstruction("After frames.")),
+            "intro");
+
+        interpreter._Process(1.0 / 60.0);
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(1.0 / 60.0);
+        AssertThat(lineText).IsEqual("After frames.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Wait_PhysicsFrames_ResumesAfterPhysicsFrameCount()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(2, GDCWaitUnit.PhysicsFrames),
+                new GDCSayInstruction("After physics frames.")),
+            "intro");
+
+        interpreter._PhysicsProcess(1.0 / 60.0);
+        AssertThat(lineText).IsNull();
+
+        interpreter._PhysicsProcess(1.0 / 60.0);
+        AssertThat(lineText).IsEqual("After physics frames.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Say_WithTimedAutoAdvance_EmitsLineAndContinuesAutomatically()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+        double autoAdvanceSeconds = 0;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, autoAdvance, seconds) =>
+                {
+                    if (autoAdvance)
+                        autoAdvanceSeconds = seconds;
+                    else
+                        lineText = text;
+                }));
+
+        GDCSayInstruction firstLine = new("First line.")
+        {
+            has_auto_advance = true,
+            auto_advance_unit = GDCWaitUnit.Seconds,
+            auto_advance_seconds = 1.0f
+        };
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                firstLine,
+                new GDCSayInstruction("Second line.")),
+            "intro");
+
+        AssertThat(autoAdvanceSeconds).IsEqual(1.0);
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(1.0);
+
+        AssertThat(lineText).IsEqual("Second line.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void SetSpeaker_BeforeSay_UsesUpdatedSpeaker()
+    {
+        GDCInterpreter interpreter = new();
+        string? speaker = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (_, lineSpeaker, _, _) => speaker = lineSpeaker));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCSetSpeakerInstruction("Narrator"),
+                new GDCSayInstruction("Hello!")),
+            "intro");
+
+        AssertThat(speaker).IsEqual("Narrator");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Event_BeforeSay_EmitsEventAndContinuesExecution()
+    {
+        GDCInterpreter interpreter = new();
+        string? eventIdentifier = null;
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.EventRequested,
+            Callable.From<string>(identifier => eventIdentifier = identifier));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCEventInstruction("door_opened"),
+                new GDCSayInstruction("The door opens.")),
+            "intro");
+
+        AssertThat(eventIdentifier).IsEqual("door_opened");
+        AssertThat(lineText).IsEqual("The door opens.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Choice_EmitsOptionsAndWaitsForSelection()
+    {
+        GDCInterpreter interpreter = new();
+        List<string> options = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ChoiceRequested,
+            Callable.From<Godot.Collections.Array<string>>(
+                values => options.AddRange(values)));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption("First"),
+                    new GDCChoiceOption("Second")
+                ])),
+            "intro");
+
+        AssertThat(options).ContainsExactly("First", "Second");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void SelectChoice_ExecutesSelectedOptionAndResumesParentDialogue()
+    {
+        GDCInterpreter interpreter = new();
+        string? eventIdentifier = null;
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.EventRequested,
+            Callable.From<string>(identifier => eventIdentifier = identifier));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption(
+                        "First",
+                        [new GDCEventInstruction("first_selected")]),
+                    new GDCChoiceOption(
+                        "Second",
+                        [new GDCEventInstruction("second_selected")])
+                ]),
+                new GDCSayInstruction("Parent continues.")),
+            "intro");
+
+        interpreter.SelectChoice(1);
+
+        AssertThat(eventIdentifier).IsEqual("second_selected");
+        AssertThat(lineText).IsEqual("Parent continues.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void SelectChoice_WithInvalidIndex_EmitsExecutionErrorAndKeepsWaiting()
+    {
+        GDCInterpreter interpreter = new();
+        string? errorMessage = null;
+        string? eventIdentifier = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.EventRequested,
+            Callable.From<string>(identifier => eventIdentifier = identifier));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption(
+                        "Only option",
+                        [new GDCEventInstruction("selected")])
+                ])),
+            "intro");
+
+        interpreter.SelectChoice(1);
+
+        AssertThat(errorMessage).IsEqual(
+            "Choice index '1' is outside the available range.");
+        AssertThat(eventIdentifier).IsNull();
+
+        interpreter.SelectChoice(0);
+
+        AssertThat(eventIdentifier).IsEqual("selected");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void End_EmitsDialogueFinished()
+    {
+        GDCInterpreter interpreter = new();
+        string? finishedIdentifier = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(identifier => finishedIdentifier = identifier));
+
+        interpreter.Start(
+            CreateFileWithInstructions(new GDCEndInstruction()),
+            "intro");
+
+        AssertThat(finishedIdentifier).IsEqual("intro");
+
+        interpreter.Free();
+    }
+
+    private static GDCBytecodeFile CreateFile(params string[] dialogueIdentifiers)
+    {
+        return new GDCBytecodeFile(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues: dialogueIdentifiers.Select(
+                identifier => new GDCBytecodeDialogue([], identifier)));
+    }
+
+    private static GDCBytecodeFile CreateFileWithInstructions(params GDCInstruction[] instructions)
+    {
+        return new GDCBytecodeFile(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues: [new GDCBytecodeDialogue(instructions, "intro")]);
+    }
+}

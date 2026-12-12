@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/packages/">
+    <Project Path="packages/GDC.Mono/GDC.Mono.csproj" />
+  </Folder>
+  <Folder Name="/test-project/">
+    <Project Path="test-project/GDC.Test.csproj" />
+    <Project Path="test-project/GDC.Mono.Tests/GDC.Mono.Tests.csproj" />
+  </Folder>
+</Solution>

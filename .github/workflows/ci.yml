@@ -1,0 +1,42 @@
+name: GDC CI
+
+on:
+  push:
+    branches:
+      - main
+      - v2
+  pull_request:
+    branches:
+      - main
+      - v2
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: true
+
+      - name: Run tests
+        env:
+          GODOT_BIN: ${{ env.GODOT }}
+        run: dotnet test GDC.slnx --settings .runsettings --logger "console;verbosity=detailed" --blame-hang-timeout 1m --blame-hang-dump-type none
+
+      - name: Verify GDC.Mono package
+        run: dotnet pack packages/GDC.Mono/GDC.Mono.csproj --configuration Release --output ./artifacts
