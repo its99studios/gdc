@@ -25,8 +25,14 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Set up Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: true
+
       - name: Run tests
-        run: dotnet test GDC.slnx --logger "console;verbosity=detailed" --blame-hang-timeout 1m --blame-hang-dump-type none
+        run: dotnet test GDC.slnx --settings .runsettings --logger "console;verbosity=detailed" --blame-hang-timeout 1m --blame-hang-dump-type none
 
       - name: Verify GDC.Mono package
         run: dotnet pack packages/GDC.Mono/GDC.Mono.csproj --configuration Release --output ./artifacts
