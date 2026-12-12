@@ -33,9 +33,10 @@ jobs:
           version: 4.8.0
           use-dotnet: true
 
+      - name: Import GDC.Native scripts
+        run: godot --headless --editor --path packages/GDC.Native --quit
+
       - name: Run GDC.Native tests
-        env:
-          GODOT_BIN: ${{ env.GODOT }}
         run: godot --headless --path packages/GDC.Native --script res://tests/run.gd
 
       - name: Run tests
