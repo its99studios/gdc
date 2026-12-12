@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../packages/GDC.Core/GDC.Core.csproj" />
+    <ProjectReference Include="../../packages/GDC.Mono/GDC.Mono.csproj" />
   </ItemGroup>
 
 </Project>

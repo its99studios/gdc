@@ -28,5 +28,5 @@ jobs:
       - name: Run tests
         run: dotnet test GDC.slnx --logger "console;verbosity=detailed" --blame-hang-timeout 1m --blame-hang-dump-type none
 
-      - name: Verify GDC.Core package
-        run: dotnet pack packages/GDC.Core/GDC.Core.csproj --configuration Release --output ./artifacts
+      - name: Verify GDC.Mono package
+        run: dotnet pack packages/GDC.Mono/GDC.Mono.csproj --configuration Release --output ./artifacts
