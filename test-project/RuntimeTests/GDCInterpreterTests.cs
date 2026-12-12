@@ -206,7 +206,7 @@ public sealed class GDCInterpreterTests
             .ToArray());
     }
 
-    private static GDCBytecodeFile CreateFile(params GDCInstruction[] instructions)
+    private static GDCBytecodeFile CreateFileWithInstructions(params GDCInstruction[] instructions)
     {
         return new GDCBytecodeFile(
             bytecodeVersion: 1,
