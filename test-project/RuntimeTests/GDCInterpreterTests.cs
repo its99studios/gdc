@@ -1,5 +1,6 @@
 using Godot;
 using GDC.Mono.Bytecode;
+using GDC.Mono.Language;
 using GDC.Mono.Runtime;
 using GdUnit4;
 using static GdUnit4.Assertions;
@@ -886,6 +887,64 @@ public sealed class GDCInterpreterTests
         AssertThat(finishedIdentifier).IsEqual("intro");
 
         interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Load_CompiledDialogue_CanBeStartedByInterpreter()
+    {
+        string projectRoot = ProjectSettings.GlobalizePath("res://");
+        string fileName = $"gdc_loader_integration_{Guid.NewGuid():N}.gdc2";
+        string sourcePath = Path.Combine(projectRoot, fileName);
+        string bytecodePath = Path.Combine(
+            projectRoot,
+            ".godot",
+            "gdc",
+            Path.ChangeExtension(fileName, ".gdcb"));
+
+        GDC.ClearCache();
+
+        try
+        {
+            const string source = """
+                character TestCharacter
+                dialogue intro:
+                    end
+                """;
+
+            GDCCompilationResult compilation = new GDCCompiler().Compile(source);
+            AssertThat(compilation.is_valid).IsTrue();
+
+            Directory.CreateDirectory(Path.GetDirectoryName(bytecodePath)!);
+            File.WriteAllText(sourcePath, source);
+            File.WriteAllBytes(bytecodePath, compilation.bytecode!);
+
+            GDCLoadResult loadResult = GDC.Load($"res://{fileName}");
+            AssertThat(loadResult.is_valid).IsTrue();
+            AssertThat(loadResult.bytecodeFile).IsNotNull();
+
+            GDCInterpreter interpreter = new();
+            string? startedIdentifier = null;
+
+            interpreter.Connect(
+                GDCInterpreter.SignalName.DialogueStarted,
+                Callable.From<string>(identifier => startedIdentifier = identifier));
+
+            interpreter.Start(loadResult.bytecodeFile, "intro");
+
+            AssertThat(startedIdentifier).IsEqual("intro");
+            interpreter.Free();
+        }
+        finally
+        {
+            GDC.ClearCache();
+
+            if (File.Exists(sourcePath))
+                File.Delete(sourcePath);
+
+            if (File.Exists(bytecodePath))
+                File.Delete(bytecodePath);
+        }
     }
 
     private static GDCBytecodeFile CreateFile(params string[] dialogueIdentifiers)
