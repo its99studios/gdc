@@ -119,7 +119,7 @@ public sealed class GDCInterpreterTests
                 }));
 
         interpreter.Start(
-            CreateFile(new GDCSayInstruction("Hello!")),
+            CreateFileWithInstructions(new GDCSayInstruction("Hello!")),
             "intro");
 
         AssertThat(text).IsEqual("Hello!");
@@ -141,7 +141,7 @@ public sealed class GDCInterpreterTests
                 (_, lineSpeaker, _, _) => speaker = lineSpeaker));
 
         interpreter.Start(
-            CreateFile(
+            CreateFileWithInstructions(
                 new GDCSetSpeakerInstruction("Narrator"),
                 new GDCSayInstruction("Hello!")),
             "intro");
@@ -168,7 +168,7 @@ public sealed class GDCInterpreterTests
                 (text, _, _, _) => lineText = text));
 
         interpreter.Start(
-            CreateFile(
+            CreateFileWithInstructions(
                 new GDCEventInstruction("door_opened"),
                 new GDCSayInstruction("The door opens.")),
             "intro");
@@ -191,7 +191,7 @@ public sealed class GDCInterpreterTests
             Callable.From<string>(identifier => finishedIdentifier = identifier));
 
         interpreter.Start(
-            CreateFile(new GDCEndInstruction()),
+            CreateFileWithInstructions(new GDCEndInstruction()),
             "intro");
 
         AssertThat(finishedIdentifier).IsEqual("intro");
