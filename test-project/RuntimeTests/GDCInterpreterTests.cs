@@ -432,6 +432,30 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void SelectChoice_WhenNotWaitingForChoice_EmitsExecutionWarning()
+    {
+        GDCInterpreter interpreter = new();
+        string? warningMessage = null;
+        string? errorMessage = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionWarning,
+            Callable.From<string>(message => warningMessage = message));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+
+        interpreter.SelectChoice(0);
+
+        AssertThat(warningMessage).IsEqual(
+            "Cannot select a choice because the interpreter is not waiting for one.");
+        AssertThat(errorMessage).IsNull();
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void SelectChoice_WithInvalidIndex_EmitsExecutionErrorAndKeepsWaiting()
     {
         GDCInterpreter interpreter = new();
