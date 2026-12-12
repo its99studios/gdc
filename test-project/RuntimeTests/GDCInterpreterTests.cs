@@ -192,6 +192,131 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void Wait_Seconds_ResumesAfterDuration()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(1.0f),
+                new GDCSayInstruction("After wait.")),
+            "intro");
+
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(0.5);
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(0.5);
+        AssertThat(lineText).IsEqual("After wait.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Wait_Frames_ResumesAfterFrameCount()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(2),
+                new GDCSayInstruction("After frames.")),
+            "intro");
+
+        interpreter._Process(1.0 / 60.0);
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(1.0 / 60.0);
+        AssertThat(lineText).IsEqual("After frames.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Wait_PhysicsFrames_ResumesAfterPhysicsFrameCount()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(2, GDCWaitUnit.PhysicsFrames),
+                new GDCSayInstruction("After physics frames.")),
+            "intro");
+
+        interpreter._PhysicsProcess(1.0 / 60.0);
+        AssertThat(lineText).IsNull();
+
+        interpreter._PhysicsProcess(1.0 / 60.0);
+        AssertThat(lineText).IsEqual("After physics frames.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Say_WithTimedAutoAdvance_EmitsLineAndContinuesAutomatically()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+        double autoAdvanceSeconds = 0;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, autoAdvance, seconds) =>
+                {
+                    if (autoAdvance)
+                        autoAdvanceSeconds = seconds;
+                    else
+                        lineText = text;
+                }));
+
+        GDCSayInstruction firstLine = new("First line.")
+        {
+            has_auto_advance = true,
+            auto_advance_unit = GDCWaitUnit.Seconds,
+            auto_advance_seconds = 1.0f
+        };
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                firstLine,
+                new GDCSayInstruction("Second line.")),
+            "intro");
+
+        AssertThat(autoAdvanceSeconds).IsEqual(1.0);
+        AssertThat(lineText).IsNull();
+
+        interpreter._Process(1.0);
+
+        AssertThat(lineText).IsEqual("Second line.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void SetSpeaker_BeforeSay_UsesUpdatedSpeaker()
     {
         GDCInterpreter interpreter = new();
