@@ -602,6 +602,11 @@ public sealed class GDCInterpreterTests
     [RequireGodotRuntime]
     public void Pause_Indefinitely_PreservesWaitingForInputUntilResumed()
     {
+        const string action = "gdc_test_pause_input";
+        if (InputMap.HasAction(action))
+            InputMap.EraseAction(action);
+        InputMap.AddAction(action);
+
         GDCInterpreter interpreter = new();
         List<string> lines = [];
 
@@ -610,6 +615,7 @@ public sealed class GDCInterpreterTests
             Callable.From<string, string, bool, double>(
                 (text, _, _, _) => lines.Add(text)));
 
+        interpreter.SetAdvanceInput(action);
         interpreter.Start(
             CreateFileWithInstructions(
                 new GDCSayInstruction("First line."),
@@ -617,25 +623,30 @@ public sealed class GDCInterpreterTests
             "intro");
 
         interpreter.Pause();
+        Input.ActionPress(action);
         interpreter._Process(10);
-        interpreter.Resume();
-
+        Input.ActionRelease(action);
         AssertThat(lines).ContainsExactly("First line.");
 
-        interpreter.SetAdvanceInput(string.Empty);
-        interpreter.SelectChoice(-1);
-        // The dialogue remains waiting for input; a subsequent pause/resume does not advance it.
         interpreter.Resume();
-
-        AssertThat(lines).ContainsExactly("First line.");
+        Input.ActionPress(action);
+        interpreter._Process(0);
+        Input.ActionRelease(action);
+        AssertThat(lines).ContainsExactly("First line.", "Second line.");
 
         interpreter.Free();
+        InputMap.EraseAction(action);
     }
 
     [TestCase]
     [RequireGodotRuntime]
     public void Pause_WithDuration_AutoResumes()
     {
+        const string action = "gdc_test_timed_pause_input";
+        if (InputMap.HasAction(action))
+            InputMap.EraseAction(action);
+        InputMap.AddAction(action);
+
         GDCInterpreter interpreter = new();
         List<string> lines = [];
 
@@ -644,18 +655,28 @@ public sealed class GDCInterpreterTests
             Callable.From<string, string, bool, double>(
                 (text, _, _, _) => lines.Add(text)));
 
+        interpreter.SetAdvanceInput(action);
         interpreter.Start(
-            CreateFileWithInstructions(new GDCSayInstruction("Waiting.")),
+            CreateFileWithInstructions(
+                new GDCSayInstruction("First line."),
+                new GDCSayInstruction("Second line.")),
             "intro");
 
         interpreter.Pause(1.0);
         interpreter._Process(0.5);
-        AssertThat(lines).ContainsExactly("Waiting.");
+        Input.ActionPress(action);
+        interpreter._Process(0);
+        Input.ActionRelease(action);
+        AssertThat(lines).ContainsExactly("First line.");
 
         interpreter._Process(0.5);
-        AssertThat(lines).ContainsExactly("Waiting.");
+        Input.ActionPress(action);
+        interpreter._Process(0);
+        Input.ActionRelease(action);
+        AssertThat(lines).ContainsExactly("First line.", "Second line.");
 
         interpreter.Free();
+        InputMap.EraseAction(action);
     }
 
     [TestCase]
@@ -682,10 +703,10 @@ public sealed class GDCInterpreterTests
         AssertThat(lineText).IsNull();
 
         interpreter.Resume();
-        interpreter._Process(1.4);
+        interpreter._Process(1.49);
         AssertThat(lineText).IsNull();
 
-        interpreter._Process(0.1);
+        interpreter._Process(0.02);
         AssertThat(lineText).IsEqual("After wait.");
 
         interpreter.Free();
