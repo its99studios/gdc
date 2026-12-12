@@ -19,7 +19,7 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 
 	var character := ""
 	var character_found := false
-	var dialogues: Array[GDCDialogue = []
+	var dialogues: Array[GDCDialogue] = []
 	var parents: Array[String] = []
 
 	_skip_newlines()
