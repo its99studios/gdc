@@ -1,9 +1,20 @@
 using Godot;
+using GDC.Mono.Bytecode;
 
 namespace GDC.Mono.Runtime;
 
 public partial class GDCInterpreter : Node
 {
+    private GDCExecutionState _state = new();
+    private GDCContext _context = new();
+    private GDCBytecodeFile? _file;
+    private string _advanceInput = string.Empty;
+    private bool _isPaused;
+    private Timer? _waitTimer;
+    private Timer? _pauseTimer;
+    private double _remainingTimerDuration;
+    private int _timerGeneration;
+
     [Signal]
     public delegate void DialogueStartedEventHandler(string identifier);
 
