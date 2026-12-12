@@ -144,6 +144,25 @@ public partial class GDCInterpreter : Node
             CompleteTimer();
     }
 
+    public void Stop()
+    {
+        if (_state.status == GDCExecutionStatus.Stopped)
+            return;
+
+        string identifier = _state.currentDialogue?.identifier ?? string.Empty;
+
+        _state.executionStack.Clear();
+        _state.availableChoices.Clear();
+        _isPaused = false;
+        _remainingPauseSeconds = 0;
+        _remainingTimerSeconds = 0;
+        _remainingTimerFrames = 0;
+        _state.status = GDCExecutionStatus.Stopped;
+
+        EmitSignal(SignalName.DialogueStopped, identifier);
+        EmitSignal(SignalName.DialogueFinished, identifier);
+    }
+
     private void Advance()
     {
         if (_state.status != GDCExecutionStatus.WaitingForInput)
