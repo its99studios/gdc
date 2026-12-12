@@ -232,6 +232,30 @@ public partial class GDCInterpreter : Node
                 BeginTimer(wait.unit, wait.seconds, wait.frames);
                 break;
 
+            case GDCSwitchInstruction switchInstruction:
+                GDCBytecodeDialogue? targetDialogue = _file?.dialogues.FirstOrDefault(
+                    candidate => string.Equals(
+                        candidate.identifier,
+                        switchInstruction.dialogue_identifier,
+                        StringComparison.Ordinal));
+
+                if (targetDialogue is null)
+                {
+                    StopWithError(
+                        $"Dialogue '{switchInstruction.dialogue_identifier}' was not found in bytecode file for '{_file?.characterName ?? string.Empty}'.");
+                    break;
+                }
+
+                _state.executionStack.Clear();
+                _state.availableChoices.Clear();
+                _state.currentDialogue = targetDialogue;
+                _state.currentSpeaker = targetDialogue.speakerOverride ?? _file!.characterName;
+                _context.dialogueId = targetDialogue.identifier;
+                _remainingTimerSeconds = 0;
+                _remainingTimerFrames = 0;
+                _state.PushFrame(new GDCExecutionFrame(targetDialogue.instructions));
+                break;
+
             case GDCSetSpeakerInstruction setSpeaker:
                 _state.currentSpeaker = setSpeaker.speaker;
                 break;
