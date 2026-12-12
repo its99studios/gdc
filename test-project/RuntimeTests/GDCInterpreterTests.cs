@@ -714,6 +714,91 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void Stop_WhileWaitingForInput_EmitsStoppedAndFinished()
+    {
+        GDCInterpreter interpreter = new();
+        string? stoppedIdentifier = null;
+        string? finishedIdentifier = null;
+        int finishedCount = 0;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueStopped,
+            Callable.From<string>(identifier => stoppedIdentifier = identifier));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(identifier =>
+            {
+                finishedIdentifier = identifier;
+                finishedCount++;
+            }));
+
+        interpreter.Start(
+            CreateFileWithInstructions(new GDCSayInstruction("Waiting.")),
+            "intro");
+        interpreter.Stop();
+
+        AssertThat(stoppedIdentifier).IsEqual("intro");
+        AssertThat(finishedIdentifier).IsEqual("intro");
+        AssertThat(finishedCount).IsEqual(1);
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Stop_DuringTimer_CancelsRemainingExecution()
+    {
+        GDCInterpreter interpreter = new();
+        string? lineText = null;
+        int finishedCount = 0;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(_ => finishedCount++));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCWaitInstruction(2.0f),
+                new GDCSayInstruction("Must not appear.")),
+            "intro");
+        interpreter.Stop();
+        interpreter._Process(10);
+
+        AssertThat(lineText).IsNull();
+        AssertThat(finishedCount).IsEqual(1);
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Stop_WhenAlreadyStopped_DoesNotEmitSignals()
+    {
+        GDCInterpreter interpreter = new();
+        int stoppedCount = 0;
+        int finishedCount = 0;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueStopped,
+            Callable.From<string>(_ => stoppedCount++));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(_ => finishedCount++));
+
+        interpreter.Stop();
+
+        AssertThat(stoppedCount).IsEqual(0);
+        AssertThat(finishedCount).IsEqual(0);
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void End_EmitsDialogueFinished()
     {
         GDCInterpreter interpreter = new();
