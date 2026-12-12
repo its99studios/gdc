@@ -137,6 +137,61 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void SetAdvanceInput_WithUnknownAction_EmitsExecutionError()
+    {
+        GDCInterpreter interpreter = new();
+        string? errorMessage = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+
+        interpreter.SetAdvanceInput("gdc_missing_test_action");
+
+        AssertThat(errorMessage).IsEqual(
+            "Input action 'gdc_missing_test_action' does not exist in the Input Map.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void AdvanceInput_WhenPressed_ContinuesDialogue()
+    {
+        const string action = "gdc_test_advance_input";
+
+        if (InputMap.HasAction(action))
+            InputMap.EraseAction(action);
+
+        InputMap.AddAction(action);
+
+        GDCInterpreter interpreter = new();
+        List<string> lines = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lines.Add(text)));
+
+        interpreter.SetAdvanceInput(action);
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCSayInstruction("First line."),
+                new GDCSayInstruction("Second line.")),
+            "intro");
+
+        Input.ActionPress(action);
+        interpreter._Process(0);
+        Input.ActionRelease(action);
+
+        AssertThat(lines).ContainsExactly("First line.", "Second line.");
+
+        interpreter.Free();
+        InputMap.EraseAction(action);
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void SetSpeaker_BeforeSay_UsesUpdatedSpeaker()
     {
         GDCInterpreter interpreter = new();
