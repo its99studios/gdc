@@ -34,6 +34,8 @@ jobs:
           use-dotnet: true
 
       - name: Run tests
+        env:
+          GODOT_BIN: ${{ env.GODOT }}
         run: dotnet test GDC.slnx --settings .runsettings --logger "console;verbosity=detailed" --blame-hang-timeout 1m --blame-hang-dump-type none
 
       - name: Verify GDC.Mono package
