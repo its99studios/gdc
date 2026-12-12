@@ -919,7 +919,7 @@ public sealed class GDCInterpreterTests
                 """
 character Player
 dialogue intro:
-    say "Compiled and loaded successfully."
+	say "Compiled and loaded successfully."
     end
 """);
 
