@@ -1,7 +1,7 @@
-using GDC.Core.Bytecode;
-using GDC.Core.Language.Syntax;
+using GDC.Mono.Bytecode;
+using GDC.Mono.Language.Syntax;
 
-namespace GDC.Core.Language;
+namespace GDC.Mono.Language;
 
 public sealed class GDCBytecodeLowerer
 {

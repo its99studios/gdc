@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 
-namespace GDC.Core.Versioning;
+namespace GDC.Mono.Versioning;
 
 /// <summary>
 /// Represents a Semantic Versioning 2.0.0 version.

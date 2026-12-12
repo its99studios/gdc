@@ -1,4 +1,4 @@
-namespace GDC.Core.Bytecode;
+namespace GDC.Mono.Bytecode;
 
 /// <summary>
 /// Defines which bytecode format the current GDC language version supports.

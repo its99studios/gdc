@@ -1,6 +1,6 @@
-using GDC.Core.Versioning;
+using GDC.Mono.Versioning;
 
-namespace GDC.Core.Language;
+namespace GDC.Mono.Language;
 
 /// <summary>
 /// Identifies the GDC language specification version supported by the compiler.

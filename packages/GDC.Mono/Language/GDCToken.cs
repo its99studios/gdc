@@ -1,4 +1,4 @@
-namespace GDC.Core.Language;
+namespace GDC.Mono.Language;
 
 public sealed class GDCToken
 {

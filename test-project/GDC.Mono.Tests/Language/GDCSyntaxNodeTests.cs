@@ -1,7 +1,7 @@
-using GDC.Core.Language.Syntax;
+using GDC.Mono.Language.Syntax;
 using Xunit;
 
-namespace GDC.Core.Tests.Language;
+namespace GDC.Mono.Tests.Language;
 
 public class GDCSyntaxNodeTests
 {

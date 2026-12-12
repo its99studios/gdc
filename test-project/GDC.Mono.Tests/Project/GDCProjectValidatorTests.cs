@@ -1,8 +1,8 @@
-using GDC.Core.Bytecode;
-using GDC.Core.Project;
+using GDC.Mono.Bytecode;
+using GDC.Mono.Project;
 using Xunit;
 
-namespace GDC.Core.Tests.Project;
+namespace GDC.Mono.Tests.Project;
 
 public sealed class GDCProjectValidatorTests
 {

@@ -1,6 +1,6 @@
-using GDC.Core.Bytecode;
+using GDC.Mono.Bytecode;
 
-namespace GDC.Core.Project;
+namespace GDC.Mono.Project;
 
 public sealed class GDCResolvedDialogue
 {

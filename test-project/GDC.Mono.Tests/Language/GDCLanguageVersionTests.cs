@@ -1,7 +1,7 @@
 using Xunit;
-using GDC.Core.Language;
+using GDC.Mono.Language;
 
-namespace GDC.Core.Tests.Language;
+namespace GDC.Mono.Tests.Language;
 
 public class GDCLanguageVersionTests
 {

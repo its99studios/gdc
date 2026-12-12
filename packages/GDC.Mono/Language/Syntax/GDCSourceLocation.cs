@@ -1,4 +1,4 @@
-namespace GDC.Core.Language.Syntax;
+namespace GDC.Mono.Language.Syntax;
 
 public readonly struct GDCSourceLocation
 {

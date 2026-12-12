@@ -1,6 +1,6 @@
-using GDC.Core.Bytecode;
+using GDC.Mono.Bytecode;
 
-namespace GDC.Core.Project;
+namespace GDC.Mono.Project;
 
 /// <summary>
 /// Resolves a dialogue through a character's inheritance tree.

@@ -1,7 +1,7 @@
 using Xunit;
-using GDC.Core.Versioning;
+using GDC.Mono.Versioning;
 
-namespace GDC.Core.Tests.Versioning;
+namespace GDC.Mono.Tests.Versioning;
 
 public class SemVerTests
 {

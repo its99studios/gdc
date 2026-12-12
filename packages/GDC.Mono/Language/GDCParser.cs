@@ -1,7 +1,7 @@
 using System.Globalization;
-using GDC.Core.Language.Syntax;
+using GDC.Mono.Language.Syntax;
 
-namespace GDC.Core.Language;
+namespace GDC.Mono.Language;
 
 public sealed class GDCParser
 {

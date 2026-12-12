@@ -1,8 +1,8 @@
-using GDC.Core.Bytecode;
-using GDC.Core.Language.Syntax;
-using GDC.Core.Versioning;
+using GDC.Mono.Bytecode;
+using GDC.Mono.Language.Syntax;
+using GDC.Mono.Versioning;
 
-namespace GDC.Core.Language;
+namespace GDC.Mono.Language;
 
 public sealed class GDCCompiler
 {

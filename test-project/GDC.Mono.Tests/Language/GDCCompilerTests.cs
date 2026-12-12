@@ -1,8 +1,8 @@
-using GDC.Core.Bytecode;
-using GDC.Core.Language;
+using GDC.Mono.Bytecode;
+using GDC.Mono.Language;
 using Xunit;
 
-namespace GDC.Core.Tests.Language;
+namespace GDC.Mono.Tests.Language;
 
 public sealed class GDCCompilerTests
 {

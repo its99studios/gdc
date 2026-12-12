@@ -1,6 +1,6 @@
-using GDC.Core.Bytecode;
+using GDC.Mono.Bytecode;
 
-namespace GDC.Core.Language;
+namespace GDC.Mono.Language;
 
 public sealed class GDCBytecodeLoweringResult
 {

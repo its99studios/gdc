@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace GDC.Core.Versioning;
+namespace GDC.Mono.Versioning;
 
 public readonly struct GDCVersion : IEquatable<GDCVersion>, IComparable<GDCVersion>
 {

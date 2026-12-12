@@ -1,4 +1,4 @@
-namespace GDC.Core.Bytecode;
+namespace GDC.Mono.Bytecode;
 
 /// <summary>
 /// Identifies the binary bytecode format independently of the GDC software and language versions.

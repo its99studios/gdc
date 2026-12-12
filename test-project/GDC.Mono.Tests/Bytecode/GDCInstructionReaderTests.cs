@@ -1,7 +1,7 @@
-using GDC.Core.Bytecode;
+using GDC.Mono.Bytecode;
 using Xunit;
 
-namespace GDC.Core.Tests.Bytecode;
+namespace GDC.Mono.Tests.Bytecode;
 
 public class GDCInstructionReaderTests
 {

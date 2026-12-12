@@ -1,8 +1,8 @@
 using Xunit;
-using GDC.Core.Language;
-using GDC.Core.Language.Syntax;
+using GDC.Mono.Language;
+using GDC.Mono.Language.Syntax;
 
-namespace GDC.Core.Tests.Language;
+namespace GDC.Mono.Tests.Language;
 
 public sealed class GDCParserTests
 {

@@ -1,4 +1,4 @@
-namespace GDC.Core.Bytecode;
+namespace GDC.Mono.Bytecode;
 
 public class GDCBytecodeDialogue
 {

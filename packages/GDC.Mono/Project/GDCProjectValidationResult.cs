@@ -1,4 +1,4 @@
-namespace GDC.Core.Project;
+namespace GDC.Mono.Project;
 
 public sealed class GDCProjectValidationResult
 {
