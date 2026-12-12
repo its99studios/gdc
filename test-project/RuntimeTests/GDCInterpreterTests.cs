@@ -903,6 +903,7 @@ public sealed class GDCInterpreterTests
             Path.ChangeExtension(fileName, ".gdcb"));
 
         GDC.ClearCache();
+        long resourceUid = -1;
 
         try
         {
@@ -915,9 +916,18 @@ public sealed class GDCInterpreterTests
             File.WriteAllText(sourcePath, source);
             File.WriteAllBytes(bytecodePath, compilation.bytecode!);
 
-            GDCLoadResult loadResult = GDC.Load($"res://{fileName}");
+            string resourcePath = $"res://{fileName}";
+            GDCLoadResult loadResult = GDC.Load(resourcePath);
             AssertThat(loadResult.is_valid).IsTrue();
             AssertThat(loadResult.bytecodeFile).IsNotNull();
+
+            resourceUid = ResourceUid.CreateId();
+            ResourceUid.AddId(resourceUid, resourcePath);
+            string uid = ResourceUid.IdToText(resourceUid);
+
+            GDCLoadResult uidLoadResult = GDC.Load(uid);
+            AssertThat(uidLoadResult.is_valid).IsTrue();
+            AssertThat(uidLoadResult.bytecodeFile).IsSame(loadResult.bytecodeFile);
 
             GDCInterpreter interpreter = new();
             string? startedIdentifier = null;
@@ -934,6 +944,9 @@ public sealed class GDCInterpreterTests
         finally
         {
             GDC.ClearCache();
+
+            if (resourceUid != -1 && ResourceUid.HasId(resourceUid))
+                ResourceUid.RemoveId(resourceUid);
 
             if (File.Exists(sourcePath))
                 File.Delete(sourcePath);
