@@ -470,6 +470,135 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void Switch_ExecutesTargetAndAbandonsCurrentDialogue()
+    {
+        GDCInterpreter interpreter = new();
+        List<string> lines = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lines.Add(text)));
+
+        GDCBytecodeFile file = new(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues:
+            [
+                new GDCBytecodeDialogue(
+                    [
+                        new GDCSwitchInstruction("target"),
+                        new GDCSayInstruction("Old dialogue continues.")
+                    ],
+                    "intro"),
+                new GDCBytecodeDialogue(
+                    [new GDCSayInstruction("Target dialogue.")],
+                    "target")
+            ]);
+
+        interpreter.Start(file, "intro");
+
+        AssertThat(lines).ContainsExactly("Target dialogue.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Switch_WithoutSpeakerOverride_ResetsSpeakerToCharacter()
+    {
+        GDCInterpreter interpreter = new();
+        string? speaker = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (_, lineSpeaker, _, _) => speaker = lineSpeaker));
+
+        GDCBytecodeFile file = new(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues:
+            [
+                new GDCBytecodeDialogue(
+                    [
+                        new GDCSetSpeakerInstruction("TemporarySpeaker"),
+                        new GDCSwitchInstruction("target")
+                    ],
+                    "intro"),
+                new GDCBytecodeDialogue(
+                    [new GDCSayInstruction("Target dialogue.")],
+                    "target")
+            ]);
+
+        interpreter.Start(file, "intro");
+
+        AssertThat(speaker).IsEqual("TestCharacter");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Switch_WithSpeakerOverride_UsesTargetSpeaker()
+    {
+        GDCInterpreter interpreter = new();
+        string? speaker = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (_, lineSpeaker, _, _) => speaker = lineSpeaker));
+
+        GDCBytecodeFile file = new(
+            bytecodeVersion: 1,
+            characterName: "TestCharacter",
+            dialogues:
+            [
+                new GDCBytecodeDialogue(
+                    [new GDCSwitchInstruction("target")],
+                    "intro"),
+                new GDCBytecodeDialogue(
+                    [new GDCSayInstruction("Target dialogue.")],
+                    "target",
+                    "TargetSpeaker")
+            ]);
+
+        interpreter.Start(file, "intro");
+
+        AssertThat(speaker).IsEqual("TargetSpeaker");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
+    public void Switch_WithMissingTarget_EmitsExecutionErrorAndFinishes()
+    {
+        GDCInterpreter interpreter = new();
+        string? errorMessage = null;
+        string? finishedIdentifier = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(identifier => finishedIdentifier = identifier));
+
+        interpreter.Start(
+            CreateFileWithInstructions(new GDCSwitchInstruction("missing")),
+            "intro");
+
+        AssertThat(errorMessage).IsEqual(
+            "Dialogue 'missing' was not found in bytecode file for 'TestCharacter'.");
+        AssertThat(finishedIdentifier).IsEqual("intro");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void End_EmitsDialogueFinished()
     {
         GDCInterpreter interpreter = new();
