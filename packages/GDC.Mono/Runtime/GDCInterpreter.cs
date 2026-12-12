@@ -16,6 +16,8 @@ public partial class GDCInterpreter : Node
     private double _remainingTimerSeconds;
     private uint _remainingTimerFrames;
 
+    public string? lastError { get; private set; }
+
     [Signal]
     public delegate void DialogueStartedEventHandler(string identifier);
 
@@ -83,9 +85,7 @@ public partial class GDCInterpreter : Node
 
         if (!InputMap.HasAction(input))
         {
-            EmitSignal(
-                SignalName.ExecutionError,
-                $"Input action '{input}' does not exist in the Input Map.");
+            RecordError($"Input action '{input}' does not exist in the Input Map.");
             return;
         }
 
@@ -179,9 +179,7 @@ public partial class GDCInterpreter : Node
 
         if (index < 0 || index >= _state.availableChoices.Count)
         {
-            EmitSignal(
-                SignalName.ExecutionError,
-                $"Choice index '{index}' is outside the available range.");
+            RecordError($"Choice index '{index}' is outside the available range.");
             return;
         }
 
@@ -202,13 +200,13 @@ public partial class GDCInterpreter : Node
 
         if (file is null)
         {
-            EmitSignal(SignalName.ExecutionError, "Cannot start a dialogue with a null bytecode file.");
+            RecordError("Cannot start a dialogue with a null bytecode file.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(dialogue))
         {
-            EmitSignal(SignalName.ExecutionError, "Cannot start a dialogue with an empty identifier.");
+            RecordError("Cannot start a dialogue with an empty identifier.");
             return;
         }
 
@@ -217,12 +215,11 @@ public partial class GDCInterpreter : Node
 
         if (selectedDialogue is null)
         {
-            EmitSignal(
-                SignalName.ExecutionError,
-                $"Dialogue '{dialogue}' was not found in bytecode file for '{file.characterName}'.");
+            RecordError($"Dialogue '{dialogue}' was not found in bytecode file for '{file.characterName}'.");
             return;
         }
 
+        lastError = null;
         _remainingTimerSeconds = 0;
         _remainingTimerFrames = 0;
         _remainingPauseSeconds = 0;
@@ -301,8 +298,9 @@ public partial class GDCInterpreter : Node
 
                 if (targetDialogue is null)
                 {
-                    StopWithError(
+                    RecordError(
                         $"Dialogue '{switchInstruction.dialogue_identifier}' was not found in bytecode file for '{_file?.characterName ?? string.Empty}'.");
+                    StopWithError();
                     break;
                 }
 
@@ -338,7 +336,8 @@ public partial class GDCInterpreter : Node
                 break;
 
             default:
-                StopWithError($"Unsupported instruction type: {instruction.GetType().Name}.");
+                RecordError($"Unsupported instruction type: {instruction.GetType().Name}.");
+                StopWithError();
                 break;
         }
     }
@@ -380,8 +379,19 @@ public partial class GDCInterpreter : Node
         EmitSignal(SignalName.DialogueFinished, identifier);
     }
 
-    private void StopWithError(string message)
+    private void RecordError(string message)
     {
+        lastError = message;
+        EmitSignal(SignalName.ExecutionError, message);
+    }
+
+    public string? StopWithError()
+    {
+        string? error = lastError;
+
+        if (_state.status == GDCExecutionStatus.Stopped)
+            return error;
+
         _state.executionStack.Clear();
         _state.availableChoices.Clear();
         _isPaused = false;
@@ -389,7 +399,8 @@ public partial class GDCInterpreter : Node
         _remainingTimerSeconds = 0;
         _remainingTimerFrames = 0;
         _state.status = GDCExecutionStatus.Stopped;
-        EmitSignal(SignalName.ExecutionError, message);
         EmitSignal(SignalName.DialogueFinished, _state.currentDialogue?.identifier ?? string.Empty);
+
+        return error;
     }
 }
