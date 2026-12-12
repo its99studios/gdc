@@ -1,6 +1,6 @@
-namespace GDC.Mono.Runtime;
-
 using GDC.Mono.Bytecode;
+
+namespace GDC.Mono.Runtime;
 
 public sealed class GDCExecutionFrame
 {
