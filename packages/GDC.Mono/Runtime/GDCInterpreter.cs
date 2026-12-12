@@ -113,6 +113,26 @@ public partial class GDCInterpreter : Node
         ProcessInstructions();
     }
 
+    public void SelectChoice(int index)
+    {
+        if (_state.status != GDCExecutionStatus.WaitingForChoice)
+            return;
+
+        if (index < 0 || index >= _state.availableChoices.Count)
+        {
+            EmitSignal(
+                SignalName.ExecutionError,
+                $"Choice index '{index}' is outside the available range.");
+            return;
+        }
+
+        GDCChoiceOption selectedChoice = _state.availableChoices[index];
+        _state.availableChoices.Clear();
+        _state.status = GDCExecutionStatus.Running;
+        _state.PushFrame(new GDCExecutionFrame(selectedChoice.instructions));
+        ProcessInstructions();
+    }
+
     public void Start(GDCBytecodeFile? file, string dialogue)
     {
         if (_state.status != GDCExecutionStatus.Stopped)
@@ -216,6 +236,15 @@ public partial class GDCInterpreter : Node
                 _state.currentSpeaker = setSpeaker.speaker;
                 break;
 
+            case GDCChoiceInstruction choice:
+                _state.availableChoices = [.. choice.options];
+                _state.status = GDCExecutionStatus.WaitingForChoice;
+                EmitSignal(
+                    SignalName.ChoiceRequested,
+                    new Godot.Collections.Array<string>(
+                        choice.options.Select(option => option.text)));
+                break;
+
             case GDCEventInstruction eventInstruction:
                 EmitSignal(SignalName.EventRequested, eventInstruction.identifier);
                 break;
@@ -258,6 +287,7 @@ public partial class GDCInterpreter : Node
         string identifier = _state.currentDialogue?.identifier ?? string.Empty;
 
         _state.executionStack.Clear();
+        _state.availableChoices.Clear();
         _state.status = GDCExecutionStatus.Stopped;
         EmitSignal(SignalName.DialogueFinished, identifier);
     }
@@ -265,6 +295,7 @@ public partial class GDCInterpreter : Node
     private void StopWithError(string message)
     {
         _state.executionStack.Clear();
+        _state.availableChoices.Clear();
         _state.status = GDCExecutionStatus.Stopped;
         EmitSignal(SignalName.ExecutionError, message);
         EmitSignal(SignalName.DialogueFinished, _state.currentDialogue?.identifier ?? string.Empty);
