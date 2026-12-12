@@ -1,3 +1,4 @@
+using GDC.Mono.Bytecode;
 using GDC.Mono.Language;
 
 namespace GDC.Mono.Project;
@@ -11,6 +12,8 @@ public sealed class GDCProjectCompiler
 	};
 
 	private readonly GDCCompiler _compiler = new();
+	private readonly GDCBytecodeReader _bytecodeReader = new();
+	private readonly GDCProjectValidator _validator = new();
 
 	public GDCProjectCompilationResult Compile(string projectPath)
 	{
@@ -21,6 +24,7 @@ public sealed class GDCProjectCompiler
 			throw new DirectoryNotFoundException($"Godot project directory does not exist: {projectRoot}");
 
 		string outputRoot = Path.Combine(projectRoot, ".godot", "gdc");
+		List<CompiledSource> compiledSources = [];
 		List<string> compiledFiles = [];
 		List<GDCProjectCompilationDiagnostic> diagnostics = [];
 
@@ -43,12 +47,41 @@ public sealed class GDCProjectCompiler
 				continue;
 			}
 
-			Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-			File.WriteAllBytes(outputPath, result.bytecode);
-			compiledFiles.Add(outputPath);
+			using MemoryStream stream = new(result.bytecode, writable: false);
+			GDCBytecodeFile bytecodeFile = _bytecodeReader.Read(stream);
+			compiledSources.Add(new CompiledSource(sourcePath, outputPath, result.bytecode, bytecodeFile));
 		}
 
-		return new GDCProjectCompilationResult(compiledFiles, diagnostics);
+		List<GDCProjectValidationDiagnostic> validationDiagnostics = [];
+
+		if (diagnostics.Count == 0)
+		{
+			GDCProjectValidationResult validationResult = _validator.Validate(
+				compiledSources.Select(source => source.bytecodeFile));
+
+			validationDiagnostics.AddRange(validationResult.diagnostics);
+
+			if (!validationResult.is_valid)
+			{
+				foreach (CompiledSource source in compiledSources)
+				{
+					if (File.Exists(source.outputPath))
+						File.Delete(source.outputPath);
+				}
+			}
+		}
+
+		if (diagnostics.Count > 0 || validationDiagnostics.Count == 0)
+		{
+			foreach (CompiledSource source in compiledSources)
+			{
+				Directory.CreateDirectory(Path.GetDirectoryName(source.outputPath)!);
+				File.WriteAllBytes(source.outputPath, source.bytecode);
+				compiledFiles.Add(source.outputPath);
+			}
+		}
+
+		return new GDCProjectCompilationResult(compiledFiles, diagnostics, validationDiagnostics);
 	}
 
 	private static IEnumerable<string> EnumerateSourceFiles(string projectRoot)
@@ -83,4 +116,10 @@ public sealed class GDCProjectCompiler
 			}
 		}
 	}
+
+	private sealed record CompiledSource(
+		string sourcePath,
+		string outputPath,
+		byte[] bytecode,
+		GDCBytecodeFile bytecodeFile);
 }

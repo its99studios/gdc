@@ -67,6 +67,7 @@ dialogue start:
 		Assert.False(result.is_valid);
 		Assert.Empty(result.compiledFiles);
 		Assert.NotEmpty(result.diagnostics);
+		Assert.Empty(result.validationDiagnostics);
 		Assert.All(result.diagnostics, diagnostic => Assert.Equal(sourcePath, diagnostic.sourcePath));
 		Assert.False(File.Exists(outputPath));
 	}
@@ -94,6 +95,47 @@ dialogue start:
 	}
 
 	[Fact]
+	public void Compile_ValidatesAllFilesTogetherBeforeWritingBytecode()
+	{
+		using TemporaryProject project = new();
+		project.WriteSource("Characters/Child.gdc2", """
+extends MissingParent
+character Child
+dialogue start:
+	switch missing
+	end
+""");
+
+		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
+
+		Assert.False(result.is_valid);
+		Assert.Empty(result.diagnostics);
+		Assert.Contains(result.validationDiagnostics, diagnostic => diagnostic.code == "PRJ004");
+		Assert.Contains(result.validationDiagnostics, diagnostic => diagnostic.code == "PRJ006");
+		Assert.Empty(result.compiledFiles);
+		Assert.False(File.Exists(project.OutputPath("Characters/Child.gdcb")));
+	}
+
+	[Fact]
+	public void Compile_ValidatesCrossFileReferencesBeforeWritingBytecode()
+	{
+		using TemporaryProject project = new();
+		project.WriteSource("Characters/Child.gdc2", """
+extends Parent
+character Child
+dialogue start:
+	end
+""");
+		project.WriteSource("Characters/Parent.gdc2");
+
+		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
+
+		Assert.True(result.is_valid);
+		Assert.Empty(result.validationDiagnostics);
+		Assert.Equal(2, result.compiledFiles.Count);
+	}
+
+	[Fact]
 	public void Compile_EmptyProjectReturnsValidResult()
 	{
 		using TemporaryProject project = new();
@@ -103,6 +145,7 @@ dialogue start:
 		Assert.True(result.is_valid);
 		Assert.Empty(result.compiledFiles);
 		Assert.Empty(result.diagnostics);
+		Assert.Empty(result.validationDiagnostics);
 	}
 
 	[Fact]
@@ -126,11 +169,11 @@ dialogue start:
 			Directory.CreateDirectory(path);
 		}
 
-		public string WriteSource(string relativePath)
+		public string WriteSource(string relativePath, string? source = null)
 		{
 			string sourcePath = Path.Combine(path, relativePath);
 			Directory.CreateDirectory(Path.GetDirectoryName(sourcePath)!);
-			File.WriteAllText(sourcePath, """
+			File.WriteAllText(sourcePath, source ?? """
 character Player
 dialogue start:
 	end
