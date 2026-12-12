@@ -906,7 +906,7 @@ public sealed class GDCInterpreterTests
 
         try
         {
-            const string source = "character TestCharacter\\ndialogue intro:\\n\\tend\\n";
+            const string source = "character TestCharacter\ndialogue intro:\n\tend\n";
 
             GDCCompilationResult compilation = new GDCCompiler().Compile(source);
             AssertThat(compilation.is_valid).IsTrue();
