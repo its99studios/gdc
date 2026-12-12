@@ -27,14 +27,14 @@ public sealed class GDCProjectCompilerTests
 	}
 
 	[Fact]
-	public void Compile_SkipsGodotGitAndAddonsDirectories()
+	public void Compile_SkipsGodotGitAndProjectAddonsDirectories()
 	{
 		using TemporaryProject project = new();
 		project.WriteSource("Characters/Player.gdc2");
 		project.WriteSource(".godot/generated.gdc2");
 		project.WriteSource(".git/hooks/example.gdc2");
 		project.WriteSource("addons/example/plugin.gdc2");
-		project.WriteSource("Characters/addons/ignored.gdc2");
+		project.WriteSource("Characters/addons/Dialogue.gdc2");
 
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
@@ -44,7 +44,7 @@ public sealed class GDCProjectCompilerTests
 		Assert.False(File.Exists(project.OutputPath(".godot/generated.gdcb")));
 		Assert.False(File.Exists(project.OutputPath(".git/hooks/example.gdcb")));
 		Assert.False(File.Exists(project.OutputPath("addons/example/plugin.gdcb")));
-		Assert.True(File.Exists(project.OutputPath("Characters/addons/ignored.gdcb")));
+		Assert.True(File.Exists(project.OutputPath("Characters/addons/Dialogue.gdcb")));
 	}
 
 	[Fact]
@@ -72,7 +72,7 @@ public sealed class GDCProjectCompilerTests
 		using TemporaryProject project = new();
 		project.WriteSource("valid/Player.gdc2");
 		string invalidPath = project.WriteSource("invalid/Player.gdc2");
-		File.WriteAllText(invalidPath, "character Player\\ndialogue start:\\n\\tsay \\"Hello\\" $\\n\\tend\\n");
+		File.WriteAllText(invalidPath, "character Player\ndialogue start:\n\tsay \"Hello\" $\n\tend\n");
 
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
@@ -120,7 +120,7 @@ public sealed class GDCProjectCompilerTests
 		{
 			string sourcePath = Path.Combine(path, relativePath);
 			Directory.CreateDirectory(Path.GetDirectoryName(sourcePath)!);
-			File.WriteAllText(sourcePath, $"character Player\ndialogue start:\n\tend\n");
+			File.WriteAllText(sourcePath, "character Player\ndialogue start:\n\tend\n");
 			return sourcePath;
 		}
 

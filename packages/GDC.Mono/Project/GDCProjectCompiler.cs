@@ -7,7 +7,7 @@ public sealed class GDCProjectCompiler
 	private static readonly HashSet<string> excludedDirectories = new(StringComparer.Ordinal)
 	{
 		".godot",
-		".git",
+		".git"
 	};
 
 	private readonly GDCCompiler _compiler = new();
@@ -27,9 +27,7 @@ public sealed class GDCProjectCompiler
 		foreach (string sourcePath in EnumerateSourceFiles(projectRoot))
 		{
 			string relativePath = Path.GetRelativePath(projectRoot, sourcePath);
-			string outputPath = Path.Combine(
-				outputRoot,
-				Path.ChangeExtension(relativePath, ".gdcb"));
+			string outputPath = Path.Combine(outputRoot, Path.ChangeExtension(relativePath, ".gdcb"));
 
 			string source = File.ReadAllText(sourcePath);
 			GDCCompilationResult result = _compiler.Compile(source);
@@ -71,7 +69,11 @@ public sealed class GDCProjectCompiler
 			foreach (string directoryPath in Directory.EnumerateDirectories(currentDirectory))
 			{
 				string directoryName = Path.GetFileName(directoryPath);
-				if (excludedDirectories.Contains(directoryName) ||\n\t\t\t\t\t(string.Equals(currentDirectory, projectRoot, StringComparison.Ordinal) && directoryName == "addons"))
+				bool isProjectAddonsDirectory =
+					string.Equals(currentDirectory, projectRoot, StringComparison.Ordinal) &&
+					string.Equals(directoryName, "addons", StringComparison.Ordinal);
+
+				if (excludedDirectories.Contains(directoryName) || isProjectAddonsDirectory)
 					continue;
 
 				if ((File.GetAttributes(directoryPath) & FileAttributes.ReparsePoint) != 0)
