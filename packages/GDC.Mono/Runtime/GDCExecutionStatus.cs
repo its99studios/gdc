@@ -6,5 +6,6 @@ public enum GDCExecutionStatus
 	Running,
 	WaitingForInput,
 	WaitingForChoice,
-	WaitingForTimer
+	WaitingForTimer,
+	Paused
 }
