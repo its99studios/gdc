@@ -1,3 +1,4 @@
+using Godot;
 using GDC.Mono.Bytecode;
 using GDC.Mono.Runtime;
 using GdUnit4;
