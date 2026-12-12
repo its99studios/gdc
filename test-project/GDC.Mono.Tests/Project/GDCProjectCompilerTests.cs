@@ -39,12 +39,12 @@ public sealed class GDCProjectCompilerTests
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
 		Assert.True(result.is_valid);
-		Assert.Single(result.compiledFiles);
+		Assert.Equal(2, result.compiledFiles.Count);
 		Assert.True(File.Exists(project.OutputPath("Characters/Player.gdcb")));
 		Assert.False(File.Exists(project.OutputPath(".godot/generated.gdcb")));
 		Assert.False(File.Exists(project.OutputPath(".git/hooks/example.gdcb")));
 		Assert.False(File.Exists(project.OutputPath("addons/example/plugin.gdcb")));
-		Assert.False(File.Exists(project.OutputPath("Characters/addons/ignored.gdcb")));
+		Assert.True(File.Exists(project.OutputPath("Characters/addons/ignored.gdcb")));
 	}
 
 	[Fact]
@@ -64,6 +64,23 @@ public sealed class GDCProjectCompilerTests
 		Assert.NotEmpty(result.diagnostics);
 		Assert.All(result.diagnostics, diagnostic => Assert.Equal(sourcePath, diagnostic.sourcePath));
 		Assert.False(File.Exists(outputPath));
+	}
+
+	[Fact]
+	public void Compile_ContinuesCompilingOtherSourcesWhenOneSourceFails()
+	{
+		using TemporaryProject project = new();
+		project.WriteSource("valid/Player.gdc2");
+		string invalidPath = project.WriteSource("invalid/Player.gdc2");
+		File.WriteAllText(invalidPath, "character Player\\ndialogue start:\\n\\tsay \\"Hello\\" $\\n\\tend\\n");
+
+		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
+
+		Assert.False(result.is_valid);
+		Assert.Single(result.compiledFiles);
+		Assert.True(File.Exists(project.OutputPath("valid/Player.gdcb")));
+		Assert.False(File.Exists(project.OutputPath("invalid/Player.gdcb")));
+		Assert.Contains(result.diagnostics, diagnostic => diagnostic.sourcePath == invalidPath);
 	}
 
 	[Fact]

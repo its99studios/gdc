@@ -8,7 +8,6 @@ public sealed class GDCProjectCompiler
 	{
 		".godot",
 		".git",
-		"addons"
 	};
 
 	private readonly GDCCompiler _compiler = new();
@@ -72,7 +71,7 @@ public sealed class GDCProjectCompiler
 			foreach (string directoryPath in Directory.EnumerateDirectories(currentDirectory))
 			{
 				string directoryName = Path.GetFileName(directoryPath);
-				if (excludedDirectories.Contains(directoryName))
+				if (excludedDirectories.Contains(directoryName) ||\n\t\t\t\t\t(string.Equals(currentDirectory, projectRoot, StringComparison.Ordinal) && directoryName == "addons"))
 					continue;
 
 				if ((File.GetAttributes(directoryPath) & FileAttributes.ReparsePoint) != 0)
