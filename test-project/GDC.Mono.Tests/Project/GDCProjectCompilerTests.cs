@@ -161,11 +161,8 @@ dialogue start:
 			new GDCProjectCompiler().Compile(Path.Combine(project.path, "missing")));
 	}
 
-	private static string CharacterSource(string characterName) => $"""
-character {{characterName}}
-dialogue start:
-	end
-""";
+	private static string CharacterSource(string characterName) =>
+		$"character {characterName}\ndialogue start:\n\tend\n";
 
 	private sealed class TemporaryProject : IDisposable
 	{
