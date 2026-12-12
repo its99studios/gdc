@@ -1,4 +1,4 @@
-namespace GDC.Mono.Runtime;
+namespace GDC.Mono;
 
 public sealed class GDCLoadDiagnostic
 {
