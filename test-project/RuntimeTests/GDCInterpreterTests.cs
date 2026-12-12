@@ -1,6 +1,7 @@
 using Godot;
 using GDC.Mono.Bytecode;
 using GDC.Mono.Language;
+using GDC.Mono.Project;
 using GDC.Mono.Runtime;
 using GdUnit4;
 using static GdUnit4.Assertions;
@@ -891,65 +892,75 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
-    public void Load_CompiledDialogue_CanBeStartedByInterpreter()
+    public void ProjectCompilation_LoadingAndExecution_WorkEndToEnd()
     {
         string projectRoot = ProjectSettings.GlobalizePath("res://");
-        string fileName = $"gdc_loader_integration_{Guid.NewGuid():N}.gdc2";
-        string sourcePath = Path.Combine(projectRoot, fileName);
+        string fixtureDirectoryName = $"gdc_project_integration_{Guid.NewGuid():N}";
+        string fixtureDirectory = Path.Combine(projectRoot, fixtureDirectoryName);
+        string relativeSourcePath = Path.Combine("Characters", "Player.gdc2");
+        string sourcePath = Path.Combine(fixtureDirectory, relativeSourcePath);
+        string relativeBytecodePath = Path.Combine(
+            fixtureDirectoryName,
+            "Characters",
+            "Player.gdcb");
         string bytecodePath = Path.Combine(
             projectRoot,
             ".godot",
             "gdc",
-            Path.ChangeExtension(fileName, ".gdcb"));
+            relativeBytecodePath);
 
         GDC.ClearCache();
-        long resourceUid = -1;
 
         try
         {
-            const string source = "character TestCharacter\ndialogue intro:\n\tend\n";
+            Directory.CreateDirectory(Path.GetDirectoryName(sourcePath)!);
+            File.WriteAllText(
+                sourcePath,
+                """
+character Player
+dialogue intro:
+    say "Compiled and loaded successfully."
+    end
+""");
 
-            GDCCompilationResult compilation = new GDCCompiler().Compile(source);
+            GDCProjectCompilationResult compilation =
+                new GDCProjectCompiler().Compile(projectRoot);
+
             AssertThat(compilation.is_valid).IsTrue();
+            AssertThat(compilation.compiledFiles).Contains(bytecodePath);
+            AssertThat(File.Exists(bytecodePath)).IsTrue();
 
-            Directory.CreateDirectory(Path.GetDirectoryName(bytecodePath)!);
-            File.WriteAllText(sourcePath, source);
-            File.WriteAllBytes(bytecodePath, compilation.bytecode!);
-
-            string resourcePath = $"res://{fileName}";
+            string resourcePath = $"res://{fixtureDirectoryName}/Characters/Player.gdc2";
             GDCLoadResult loadResult = GDC.Load(resourcePath);
+
             AssertThat(loadResult.is_valid).IsTrue();
             AssertThat(loadResult.bytecodeFile).IsNotNull();
 
-            resourceUid = ResourceUid.CreateId();
-            ResourceUid.AddId(resourceUid, resourcePath);
-            string uid = ResourceUid.IdToText(resourceUid);
-
-            GDCLoadResult uidLoadResult = GDC.Load(uid);
-            AssertThat(uidLoadResult.is_valid).IsTrue();
-            AssertThat(uidLoadResult.bytecodeFile).IsSame(loadResult.bytecodeFile);
-
             GDCInterpreter interpreter = new();
-            string? startedIdentifier = null;
+            string? lineText = null;
+            string? finishedIdentifier = null;
 
             interpreter.Connect(
-                GDCInterpreter.SignalName.DialogueStarted,
-                Callable.From<string>(identifier => startedIdentifier = identifier));
+                GDCInterpreter.SignalName.DialogueLineRequested,
+                Callable.From<string, string, bool, double>(
+                    (text, _, _, _) => lineText = text));
+            interpreter.Connect(
+                GDCInterpreter.SignalName.DialogueFinished,
+                Callable.From<string>(identifier => finishedIdentifier = identifier));
 
             interpreter.Start(loadResult.bytecodeFile, "intro");
 
-            AssertThat(startedIdentifier).IsEqual("intro");
+            AssertThat(lineText).IsEqual("Compiled and loaded successfully.");
+            AssertThat(finishedIdentifier).IsEqual("intro");
+
             interpreter.Free();
         }
         finally
         {
             GDC.ClearCache();
 
-            if (resourceUid != -1 && ResourceUid.HasId(resourceUid))
-                ResourceUid.RemoveId(resourceUid);
-
-            if (File.Exists(sourcePath))
-                File.Delete(sourcePath);
+            if (Directory.Exists(fixtureDirectory))
+                Directory.Delete(fixtureDirectory, recursive: true);
 
             if (File.Exists(bytecodePath))
                 File.Delete(bytecodePath);
