@@ -43,6 +43,48 @@ public partial class GDCInterpreter : Node
     [Signal]
     public delegate void ExecutionErrorEventHandler(string message);
 
+    public void SetAdvanceInput(string input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+
+        if (string.IsNullOrWhiteSpace(input))
+        {
+            _advanceInput = string.Empty;
+            return;
+        }
+
+        if (!InputMap.HasAction(input))
+        {
+            EmitSignal(
+                SignalName.ExecutionError,
+                $"Input action '{input}' does not exist in the Input Map.");
+            return;
+        }
+
+        _advanceInput = input;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_state.status != GDCExecutionStatus.WaitingForInput ||
+            string.IsNullOrEmpty(_advanceInput))
+        {
+            return;
+        }
+
+        if (Input.IsActionJustPressed(_advanceInput))
+            Advance();
+    }
+
+    private void Advance()
+    {
+        if (_state.status != GDCExecutionStatus.WaitingForInput)
+            return;
+
+        _state.status = GDCExecutionStatus.Running;
+        ProcessInstructions();
+    }
+
     public void Start(GDCBytecodeFile? file, string dialogue)
     {
         if (_state.status != GDCExecutionStatus.Stopped)
