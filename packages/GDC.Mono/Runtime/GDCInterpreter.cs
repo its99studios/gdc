@@ -237,7 +237,8 @@ public partial class GDCInterpreter : Node
         _remainingTimerFrames = frames;
         _state.status = GDCExecutionStatus.WaitingForTimer;
 
-        if ((unit == GDCWaitUnit.Seconds && seconds <= 0) || frames == 0)
+        if ((unit == GDCWaitUnit.Seconds && seconds <= 0) ||
+            (unit != GDCWaitUnit.Seconds && frames == 0))
             CompleteTimer();
     }
 
