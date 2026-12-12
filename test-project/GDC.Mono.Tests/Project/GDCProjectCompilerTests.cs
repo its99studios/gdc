@@ -126,7 +126,11 @@ character Child
 dialogue start:
 	end
 """);
-		project.WriteSource("Characters/Parent.gdc2");
+		project.WriteSource("Characters/Parent.gdc2", """
+character Parent
+dialogue start:
+	end
+""");
 
 		GDCProjectCompilationResult result = new GDCProjectCompiler().Compile(project.path);
 
