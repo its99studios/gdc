@@ -135,7 +135,6 @@ public partial class BenchmarkRunner : Node
                 source.AppendLine("\tchoice:");
                 source.AppendLine("\t\t\"Continue\":");
                 source.Append("\t\t\tevent selected_").Append(index).AppendLine();
-                source.AppendLine("\tend");
             }
             source.AppendLine("\tend");
             return source.ToString();
