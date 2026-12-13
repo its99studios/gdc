@@ -1,81 +1,99 @@
-name: GDC Latest
+name: GDC Release
 
 on:
   push:
     branches:
       - main
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to package and publish
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: gdc-latest-release
+  group: gdc-release-${{ github.event_name == 'push' && 'latest' || github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: true
 
 jobs:
   publish:
-    name: Publish Development Release
+    name: Package and Publish Release
     if: ${{ !contains(github.ref, 'no-cd') }}
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Check development build flag
+      - name: Determine whether to publish
         id: release
+        shell: bash
         run: |
-          DEVBUILD=$(tr -d '[:space:]' < DEVBUILD)
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            DEVBUILD=$(tr -d '[:space:]' < DEVBUILD)
 
-          if [[ "$DEVBUILD" == "true" ]]; then
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-            echo "Development build enabled."
-          elif [[ "$DEVBUILD" == "false" ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Development build disabled. Skipping release."
+            if [[ "$DEVBUILD" == "true" ]]; then
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              echo "Development build enabled."
+            elif [[ "$DEVBUILD" == "false" ]]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "Development build disabled. Skipping release."
+            else
+              echo "Invalid DEVBUILD value: '$DEVBUILD'"
+              exit 1
+            fi
           else
-            echo "Invalid DEVBUILD value: '$DEVBUILD'"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Resolve release tag
+        if: steps.release.outputs.publish == 'true'
+        id: tag
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            TAG="latest"
+          elif [[ "$EVENT_NAME" == "release" ]]; then
+            TAG="$RELEASE_TAG"
+          else
+            TAG="$INPUT_TAG"
+          fi
+
+          if [[ -z "$TAG" ]]; then
+            echo "No release tag was provided." >&2
             exit 1
           fi
 
+          echo "value=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout tag
+        if: steps.release.outputs.publish == 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.value }}
+          fetch-depth: 0
+
       - name: Update latest tag
-        if: steps.release.outputs.skip != 'true'
+        if: github.event_name == 'push' && steps.release.outputs.publish == 'true'
         run: |
           git tag --force latest "$GITHUB_SHA"
           git push origin refs/tags/latest --force
 
-      - name: Get short commit SHA
-        if: steps.release.outputs.skip != 'true'
-        id: commit
-        run: echo "short_sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-
-      - name: Package GDC.Native
-        if: steps.release.outputs.skip != 'true'
+      - name: Package release
+        if: steps.release.outputs.publish == 'true'
         run: |
-          mkdir -p dist
-          cd packages/GDC.Native
-          zip -qr "$GITHUB_WORKSPACE/dist/GDC.Native.zip" \
-            Bytecode Language Project Runtime Versioning addons
-
-      - name: Package GDC.Mono
-        if: steps.release.outputs.skip != 'true'
-        run: |
-          cd packages/GDC.Mono
-          zip -qr "$GITHUB_WORKSPACE/dist/GDC.Mono.zip" \
-            Bytecode Language Project Runtime Versioning Properties GDC.Mono.csproj
-
-      - name: Verify release packages
-        if: steps.release.outputs.skip != 'true'
-        run: |
-          test -s dist/GDC.Native.zip
-          test -s dist/GDC.Mono.zip
-          unzip -t dist/GDC.Native.zip
-          unzip -t dist/GDC.Mono.zip
+          chmod +x scripts/package.sh
+          ./scripts/package.sh "${{ steps.tag.outputs.value }}"
 
       - name: Delete previous GDC Latest release
-        if: steps.release.outputs.skip != 'true'
+        if: github.event_name == 'push' && steps.release.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -84,20 +102,21 @@ jobs:
             echo "Deleted previous GDC Latest release."
           fi
 
-      - name: Publish GDC Latest
-        if: steps.release.outputs.skip != 'true'
+      - name: Publish release assets
+        if: steps.release.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: GDC Latest
+          tag_name: ${{ steps.tag.outputs.value }}
+          name: ${{ steps.tag.outputs.value == 'latest' && 'GDC Latest' || format('GDC {0}', steps.tag.outputs.value) }}
           body: |
-            Development release for commit [`${{ steps.commit.outputs.short_sha }}`](https://github.com/${{ github.repository }}/commit/${{ github.sha }}).
+            Packages built from the exact source tree at tag `${{ steps.tag.outputs.value }}`.
 
-            This is a **development release**, meaning it is **likely not tested** and **you should only download it for testing the plugin.**
+            - `GDC.Native.zip`: Godot GDScript implementation and editor plugin.
+            - `GDC.Mono.zip`: Godot .NET implementation.
           files: |
             dist/GDC.Native.zip
             dist/GDC.Mono.zip
-          prerelease: true
+          prerelease: ${{ steps.tag.outputs.value == 'latest' }}
           make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
