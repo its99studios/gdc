@@ -316,6 +316,28 @@ dialogue greeting:
 		if not auto_instructions.is_empty() and auto_instructions[0] is GDCSayInstruction:
 			_check(not auto_instructions[0].has_auto_advance, "Expected unsupported autoadvance suffix not to attach.")
 
+	var fractional_frame_wait := _parse("""character Player
+dialogue greeting:
+	wait 2.5f
+	end
+""")
+	_check(not fractional_frame_wait.is_valid(), "Expected fractional frame waits to be diagnosed.")
+	if not fractional_frame_wait.file.dialogues.is_empty():
+		var frame_wait_instructions = fractional_frame_wait.file.dialogues[0].instructions
+		_check(frame_wait_instructions.size() == 1 and frame_wait_instructions[0] is GDCEndInstruction, "Expected invalid fractional frame waits to be omitted.")
+
+	var fractional_auto_advance := _parse("""character Player
+dialogue greeting:
+	say "Hello"
+	autoadvance 2.5pf
+	end
+""")
+	_check(not fractional_auto_advance.is_valid(), "Expected fractional frame autoadvance to be diagnosed.")
+	if not fractional_auto_advance.file.dialogues.is_empty():
+		var fractional_auto_instructions = fractional_auto_advance.file.dialogues[0].instructions
+		if not fractional_auto_instructions.is_empty() and fractional_auto_instructions[0] is GDCSayInstruction:
+			_check(not fractional_auto_instructions[0].has_auto_advance, "Expected invalid frame autoadvance not to attach.")
+
 	var missing_prefixed_text := _parse("""character Player
 dialogue greeting:
 	speaker Narrator say

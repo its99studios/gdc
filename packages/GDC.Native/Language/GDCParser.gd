@@ -248,13 +248,18 @@ func _parse_wait() -> GDCWaitInstruction:
 
 	var duration := _consume_number("Expected a duration after 'wait'.")
 	var unit := _parse_wait_unit("wait")
+	var valid_duration := duration >= 0.0
 
-	if duration < 0.0:
+	if not valid_duration:
 		_error("Wait duration cannot be negative.")
 	if unit != GDCWaitInstruction.Unit.SECONDS and duration != floor(duration):
 		_error("Frame durations must be whole numbers.")
+		valid_duration = false
 
 	_consume_line_end()
+
+	if not valid_duration:
+		return null
 
 	return GDCWaitInstruction.new(duration, unit)
 
@@ -294,9 +299,10 @@ func _parse_autoadvance(
 		return
 
 	var duration := _consume_number("Expected an auto-advance duration.")
+	var errors_before_unit := errors.size()
 	var unit := _parse_wait_unit("autoadvance")
-	var valid_duration := duration >= 0.0
-	if not valid_duration:
+	var valid_duration := duration >= 0.0 and errors.size() == errors_before_unit
+	if not valid_duration and duration < 0.0:
 		_error("Autoadvance duration cannot be negative.")
 	if unit != GDCWaitInstruction.Unit.SECONDS and duration != floor(duration):
 		_error("Frame durations must be whole numbers.")
