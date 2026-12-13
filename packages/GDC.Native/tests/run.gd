@@ -550,6 +550,7 @@ func _test_bytecode_file_round_trip() -> void:
 	var dialogue_two := GDCBytecodeDialogue.new([
 		GDCBytecodeChoiceInstruction.new([
 			GDCBytecodeChoiceOption.new("Continue", [
+				GDCBytecodeEndInstruction.new(),
 				GDCBytecodeEventInstruction.new("continue_selected")
 			])
 		]),
@@ -578,7 +579,8 @@ func _test_bytecode_file_round_trip() -> void:
 	var restored_say: GDCBytecodeSayInstruction = restored.file.dialogues[0].instructions[0]
 	_check(restored_say.text == "Hello" and restored_say.speaker_override == "Guide", "Expected Say data to round-trip through the complete file.")
 	var restored_choice: GDCBytecodeChoiceInstruction = restored.file.dialogues[1].instructions[0]
-	_check((restored_choice.options[0].instructions[0] as GDCBytecodeEventInstruction).identifier == "continue_selected", "Expected nested choice instruction to round-trip.")
+	_check(restored_choice.options[0].instructions[0] is GDCBytecodeEndInstruction, "Expected nested End to round-trip through the complete file.")
+	_check((restored_choice.options[0].instructions[1] as GDCBytecodeEventInstruction).identifier == "continue_selected", "Expected following nested instruction to round-trip.")
 	_check((restored.file.dialogues[1].instructions[1] as GDCBytecodeSwitchInstruction).dialogue_identifier == "next", "Expected Switch instruction to round-trip.")
 
 

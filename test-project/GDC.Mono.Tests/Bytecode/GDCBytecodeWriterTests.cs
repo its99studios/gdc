@@ -127,7 +127,7 @@ public class GDCBytecodeWriterTests
 	}
 
 	[Fact]
-	public void Write_EndInsideChoiceOption_ThrowsArgumentException()
+	public void Write_EndInsideChoiceOption_RoundTripsThroughReader()
 	{
 		using MemoryStream stream = new();
 		GDCChoiceInstruction choice = new(
@@ -136,8 +136,12 @@ public class GDCBytecodeWriterTests
 		]);
 		GDCBytecodeDialogue dialogue = new([choice, new GDCEndInstruction()]);
 
-		Assert.Throws<ArgumentException>(() =>
-			new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT));
+		new GDCBytecodeWriter().Write(stream, "Alex", [dialogue], GDCBytecodeVersion.CURRENT);
+		stream.Position = 0;
+
+		GDCBytecodeFile restored = new GDCBytecodeReader().Read(stream);
+		GDCChoiceInstruction restoredChoice = Assert.IsType<GDCChoiceInstruction>(restored.dialogues[0].instructions[0]);
+		Assert.IsType<GDCEndInstruction>(Assert.Single(restoredChoice.options[0].instructions));
 	}
 
 	[Fact]

@@ -109,24 +109,4 @@ func _validate_dialogue(dialogue: GDCBytecodeDialogue) -> String:
 		if dialogue.instructions[index] is GDCBytecodeEndInstruction:
 			return "An End instruction cannot appear before the end of a dialogue."
 
-	for instruction in dialogue.instructions:
-		var nested_error := _validate_nested_instruction(instruction)
-		if not nested_error.is_empty():
-			return nested_error
-
-	return ""
-
-
-func _validate_nested_instruction(instruction: GDCBytecodeInstruction) -> String:
-	if not instruction is GDCBytecodeChoiceInstruction:
-		return ""
-
-	for option in instruction.options:
-		for nested_instruction in option.instructions:
-			if nested_instruction is GDCBytecodeEndInstruction:
-				return "End instructions are not allowed inside Choice options."
-			var nested_error := _validate_nested_instruction(nested_instruction)
-			if not nested_error.is_empty():
-				return nested_error
-
 	return ""

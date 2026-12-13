@@ -134,8 +134,6 @@ public class GDCBytecodeWriter
 				if (nestedInstruction is null)
 					throw new ArgumentException("Choice option instructions cannot contain null entries.", nameof(instruction));
 
-				if (nestedInstruction is GDCEndInstruction)
-					throw new ArgumentException("End instructions are not allowed inside Choice options.", nameof(instruction));
 
 				ValidateNestedInstructions(nestedInstruction);
 			}

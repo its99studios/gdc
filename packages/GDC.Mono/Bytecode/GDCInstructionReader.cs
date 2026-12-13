@@ -164,8 +164,6 @@ public class GDCInstructionReader
 			{
 				GDCInstruction instruction = ReadInstruction(reader, stringTable);
 
-				if (instruction is GDCEndInstruction)
-					throw new InvalidDataException("End instructions are not allowed inside Choice options.");
 
 				nestedInstructions.Add(instruction);
 			}
