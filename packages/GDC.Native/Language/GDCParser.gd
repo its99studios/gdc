@@ -167,10 +167,11 @@ func _parse_instruction_block(
 			break
 
 		if _check_keyword("end"):
-			_advance()
+			var end_token: GDCToken = _advance()
 			_consume_line_end()
-
-			instructions.append(GDCEndInstruction.new())
+			var end_instruction := GDCEndInstruction.new()
+			end_instruction.location = GDCSourceLocation.new(end_token.line, end_token.column)
+			instructions.append(end_instruction)
 
 			if stop_at_end:
 				ended = true
@@ -220,6 +221,7 @@ func _parse_instruction_block(
 
 # Parses a say instruction.
 func _parse_say() -> GDCSayInstruction:
+	var command_token: GDCToken = tokens[current - 1]
 	if not _check(GDCToken.Type.STRING):
 		_consume_string("Expected quoted dialogue text.")
 		_consume_line_end()
@@ -236,6 +238,7 @@ func _parse_say() -> GDCSayInstruction:
 
 # Parses either a speaker change or a speaker-prefixed say.
 func _parse_speaker() -> GDCInstruction:
+	var command_token: GDCToken = tokens[current - 1]
 	if not _check(GDCToken.Type.IDENTIFIER):
 		_consume_identifier("Expected a speaker name.")
 		_consume_line_end()
@@ -263,6 +266,7 @@ func _parse_speaker() -> GDCInstruction:
 
 # Parses a wait instruction.
 func _parse_wait() -> GDCWaitInstruction:
+	var command_token: GDCToken = tokens[current - 1]
 	if not _check(GDCToken.Type.NUMBER):
 		_consume_number("Expected a wait duration.")
 		_consume_line_end()
@@ -285,7 +289,9 @@ func _parse_wait() -> GDCWaitInstruction:
 	if not valid_duration:
 		return null
 
-	return GDCWaitInstruction.new(duration, unit)
+	var instruction := GDCWaitInstruction.new(duration, unit)
+	instruction.location = GDCSourceLocation.new(command_token.line, command_token.column)
+	return instruction
 
 
 func _parse_wait_unit(command: String, diagnostic_code: String) -> GDCWaitInstruction.Unit:
@@ -304,6 +310,7 @@ func _parse_wait_unit(command: String, diagnostic_code: String) -> GDCWaitInstru
 
 # Parses an event instruction.
 func _parse_event() -> GDCEventInstruction:
+	var command_token: GDCToken = tokens[current - 1]
 	if not _check(GDCToken.Type.IDENTIFIER):
 		_consume_identifier("Expected an event name.")
 		_consume_line_end()
@@ -311,7 +318,9 @@ func _parse_event() -> GDCEventInstruction:
 
 	var identifier := str(_advance().value)
 	_consume_line_end()
-	return GDCEventInstruction.new(identifier)
+	var instruction := GDCEventInstruction.new(identifier)
+	instruction.location = GDCSourceLocation.new(command_token.line, command_token.column)
+	return instruction
 
 
 # Attaches autoadvance to the preceding say instruction.
@@ -355,6 +364,7 @@ func _parse_autoadvance(
 # Parses a complete choice block.
 
 func _parse_choice() -> GDCChoiceInstruction:
+	var command_token: GDCToken = tokens[current - 1]
 	_consume(
 		GDCToken.Type.COLON,
 		"Expected ':' after 'choice'."
@@ -364,7 +374,9 @@ func _parse_choice() -> GDCChoiceInstruction:
 
 	if not _check(GDCToken.Type.INDENT):
 		_error("Expected an indented list of choice options.", "PAR014")
-		return GDCChoiceInstruction.new()
+		var empty_choice := GDCChoiceInstruction.new()
+		empty_choice.location = GDCSourceLocation.new(command_token.line, command_token.column)
+		return empty_choice
 
 	_advance()
 
@@ -413,13 +425,12 @@ func _parse_choice() -> GDCChoiceInstruction:
 			option_identifiers[option_text] = true
 
 		options.append(
-			GDCChoiceOption.new(
-				option_text,
-				result.instructions
-			)
+			_create_choice_option(option_text, result.instructions, option_token)
 		)
 
-	return GDCChoiceInstruction.new(options)
+	var instruction := GDCChoiceInstruction.new(options)
+	instruction.location = GDCSourceLocation.new(command_token.line, command_token.column)
+	return instruction
 
 func _create_choice_option(
 	option_text: String,
@@ -433,6 +444,7 @@ func _create_choice_option(
 
 # Parses a switch instruction.
 func _parse_switch() -> GDCSwitchInstruction:
+	var command_token: GDCToken = tokens[current - 1]
 	if not _check(GDCToken.Type.IDENTIFIER):
 		_consume_identifier("Expected a dialogue identifier after 'switch'.", "PAR013")
 		_consume_line_end()
@@ -440,7 +452,9 @@ func _parse_switch() -> GDCSwitchInstruction:
 
 	var identifier := str(_advance().value)
 	_consume_line_end()
-	return GDCSwitchInstruction.new(identifier)
+	var instruction := GDCSwitchInstruction.new(identifier)
+	instruction.location = GDCSourceLocation.new(command_token.line, command_token.column)
+	return instruction
 
 # Consumes an identifier.
 func _consume_identifier(message: String, code: String = "PAR013") -> String:
