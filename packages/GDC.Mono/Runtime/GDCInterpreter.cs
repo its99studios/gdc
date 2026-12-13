@@ -169,7 +169,7 @@ public partial class GDCInterpreter : Node
         EmitSignal(SignalName.DialogueFinished, identifier);
     }
 
-    private void Advance()
+    public void Advance()
     {
         if (_state.status != GDCExecutionStatus.WaitingForInput)
             return;

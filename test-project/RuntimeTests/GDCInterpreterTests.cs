@@ -158,6 +158,31 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void Advance_WhenCalled_ContinuesDialogue()
+    {
+        GDCInterpreter interpreter = new();
+        List<string> lines = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lines.Add(text)));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCSayInstruction("First line."),
+                new GDCSayInstruction("Second line.")),
+            "intro");
+
+        interpreter.Advance();
+
+        AssertThat(lines).ContainsExactly("First line.", "Second line.");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void AdvanceInput_WhenPressed_ContinuesDialogue()
     {
         const string action = "gdc_test_advance_input";
