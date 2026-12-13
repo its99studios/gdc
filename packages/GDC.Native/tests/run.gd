@@ -1,5 +1,9 @@
 extends SceneTree
 
+
+const LexerScript = preload("res://Language/GDCLexer.gd")
+const ParserScript = preload("res://Language/GDCParser.gd")
+
 func _initialize() -> void:
 	_test_keywords()
 	_test_parent_and_speaker_tokens()
@@ -10,7 +14,7 @@ func _initialize() -> void:
 	quit(0)
 
 func _test_keywords() -> void:
-	var tokens := GDCLexer.new().tokenize("extends as character dialogue say wait")
+	var tokens := LexerScript.new().tokenize("extends as character dialogue say wait")
 	var keywords := tokens.filter(func(token): return token.type == GDCToken.Type.KEYWORD)
 	assert(keywords.size() == 6)
 	assert(keywords[0].value == "extends")
@@ -42,7 +46,7 @@ dialogue greeting as Narrator:
 	wait 30pf
 	end
 """
-	var result := GDCParser.new().parse(GDCLexer.new().tokenize(source))
+	var result := ParserScript.new().parse(GDCLexer.new().tokenize(source))
 	assert(result.is_valid(), str(result.errors))
 	assert(result.file.parents == ["First", "Second"])
 	var dialogue: GDCDialogue = result.file.dialogues[0]

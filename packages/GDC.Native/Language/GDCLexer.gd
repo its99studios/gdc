@@ -99,7 +99,7 @@ func _process_line() -> void:
 
 # Generates INDENT and DEDENT tokens.
 func _process_indentation(indentation: int) -> void:
-	var previous := _indent_stack.back()
+	var previous: int = _indent_stack.back()
 
 	if indentation > previous:
 		_indent_stack.append(indentation)
