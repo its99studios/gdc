@@ -99,30 +99,29 @@ func _run() -> void:
 func _build_source(kind: String, count: int) -> String:
 	match kind:
 		"choices":
-			var lines := PackedStringArray(["character Benchmark", "dialogue main:"])
+			var choice_lines := PackedStringArray(["character Benchmark", "dialogue main:"])
 			for index in range(count):
-				lines.append("\tchoice:")
-				lines.append("\t\t\"Continue\":")
-				lines.append("\t\t\tevent selected_%d" % index)
-				lines.append("\tend")
-			lines.append("\tend")
+				choice_lines.append("\tchoice:")
+				choice_lines.append("\t\t\"Continue\":")
+				choice_lines.append("\t\t\tevent selected_%d" % index)
+			choice_lines.append("\tend")
 			return "\n".join(lines) + "\n"
 		"switches":
-			var lines := PackedStringArray(["character Benchmark"])
+			var switch_lines := PackedStringArray(["character Benchmark"])
 			for index in range(count + 1):
 				var identifier := "main" if index == 0 else "switch_%d" % index
-				lines.append("dialogue %s:" % identifier)
-				lines.append("\tevent event_%d" % index)
+				switch_lines.append("dialogue %s:" % identifier)
+				switch_lines.append("\tevent event_%d" % index)
 				if index < count:
-					lines.append("\tswitch switch_%d" % (index + 1))
+					switch_lines.append("\tswitch switch_%d" % (index + 1))
 				else:
-					lines.append("\tend")
+					switch_lines.append("\tend")
 			return "\n".join(lines) + "\n"
 		_:
-			var lines := PackedStringArray(["character Benchmark", "dialogue main:"])
+			var choice_lines := PackedStringArray(["character Benchmark", "dialogue main:"])
 			for index in range(count):
-				lines.append("\tevent event_%d" % index)
-			lines.append("\tend")
+				event_lines.append("\tevent event_%d" % index)
+			event_lines.append("\tend")
 			return "\n".join(lines) + "\n"
 
 
