@@ -114,7 +114,7 @@ func _record_phase(
 	var p95 := samples[ceili((samples.size() - 1) * 0.95)]
 	var p99 := samples[ceili((samples.size() - 1) * 0.99)]
 	var throughput := 1000000.0 * operations / mean if mean > 0.0 else 0.0
-	_csv.append("GDC.Native,%s,%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d" % [
+	_csv.append("GDC.Native,%s,%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d,%s" % [
 		workload, phase, MEASURED_ITERATIONS, mean, median, samples[0],
 		samples[samples.size() - 1], stddev, p95, p99, throughput, operations, checksum, ""
 	])
