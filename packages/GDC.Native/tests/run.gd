@@ -24,6 +24,8 @@ func _initialize() -> void:
 	_test_bytecode_leb128()
 	_test_bytecode_string_table()
 	_test_bytecode_file_and_compatibility()
+	_test_bytecode_header_and_metadata()
+	_test_bytecode_dialogue_directory()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -418,6 +420,47 @@ func _test_bytecode_file_and_compatibility() -> void:
 	_check(file.character_name == "Player" and file.parents == ["Base"], "Expected bytecode file metadata.")
 	_check(GDCBytecodeCompatibility.is_supported(GDCBytecodeVersion.CURRENT), "Expected current bytecode version to be supported.")
 	_check(not GDCBytecodeCompatibility.is_supported(GDCBytecodeVersion.CURRENT + 1), "Expected unknown bytecode versions to be rejected.")
+
+
+
+func _test_bytecode_header_and_metadata() -> void:
+	var header := GDCBytecodeHeader.new(GDCBytecodeVersion.CURRENT, 1234)
+	var header_bytes := header.serialize()
+	_check(header_bytes.size() == 16, "Expected the GDCB header to be 16 bytes.")
+	_check(header_bytes.slice(0, 4).get_string_from_ascii() == "GDCB", "Expected the GDCB magic signature.")
+	var decoded_header := GDCBytecodeHeader.deserialize(header_bytes)
+	_check(decoded_header.success, "Expected bytecode header to deserialize.")
+	if decoded_header.success:
+		_check(decoded_header.header.bytecode_version == GDCBytecodeVersion.CURRENT, "Expected bytecode version to round-trip.")
+		_check(decoded_header.header.payload_length == 1234, "Expected payload length to round-trip.")
+		_check(decoded_header.offset == 16, "Expected the header reader to advance by 16 bytes.")
+
+	var metadata := GDCBytecodeMetadata.new(2, 300, 1, [3, 4])
+	var metadata_bytes := metadata.serialize()
+	var decoded_metadata := GDCBytecodeMetadata.deserialize(metadata_bytes)
+	_check(decoded_metadata.success, "Expected bytecode metadata to deserialize.")
+	if decoded_metadata.success:
+		var restored: GDCBytecodeMetadata = decoded_metadata.metadata
+		_check(restored.dialogue_count == 2, "Expected dialogue count to round-trip.")
+		_check(restored.instruction_data_length == 300, "Expected instruction data length to round-trip.")
+		_check(restored.character_name_string_index == 1, "Expected character string index to round-trip.")
+		_check(restored.parent_character_string_indices == [3, 4], "Expected parent string indices to round-trip.")
+
+
+func _test_bytecode_dialogue_directory() -> void:
+	var directory := GDCBytecodeDialogueDirectory.new()
+	directory.add(4, 0, 12, 0)
+	directory.add(5, 12, 8, 3)
+	var bytes := directory.serialize()
+	var decoded := GDCBytecodeDialogueDirectory.deserialize(bytes, 2)
+	_check(decoded.success, "Expected dialogue directory to deserialize.")
+	if decoded.success:
+		var restored: GDCBytecodeDialogueDirectory = decoded.directory
+		_check(restored.entries.size() == 2, "Expected both dialogue directory entries.")
+		_check(restored.entries[1].dialogue_id == 1, "Expected sequential dialogue IDs.")
+		_check(restored.entries[1].dialogue_identifier_string_index == 5, "Expected dialogue identifier index.")
+		_check(restored.entries[1].speaker_override_string_index_plus_one == 3, "Expected optional speaker index encoding.")
+		_check(restored.entries[1].instruction_offset == 12 and restored.entries[1].instruction_length == 8, "Expected instruction range metadata.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
