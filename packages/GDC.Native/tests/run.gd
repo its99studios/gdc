@@ -38,6 +38,10 @@ func _initialize() -> void:
 	_test_project_compiler_source_discovery_and_exclusions()
 	_test_project_compiler_invalid_sources_and_project_validation()
 	_test_project_compiler_cross_file_inheritance()
+	_test_interpreter_basic_execution()
+	_test_interpreter_wait_modes_and_auto_advance()
+	_test_interpreter_choices_switch_and_end()
+	_test_interpreter_input_pause_and_stop()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -822,6 +826,174 @@ func _remove_temp_project(path: String) -> void:
 	for directory_name in DirAccess.get_directories_at(path):
 		_remove_temp_project(path.path_join(directory_name))
 	DirAccess.remove_absolute(path)
+
+
+
+func _test_interpreter_basic_execution() -> void:
+	var interpreter := GDCInterpreter.new()
+	var lines: Array[String] = []
+	var speakers: Array[String] = []
+	interpreter.dialogue_line_requested.connect(func(text: String, speaker: String, _auto: bool, _seconds: float) -> void:
+		lines.append(text)
+		speakers.append(speaker)
+	)
+	interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeSetSpeakerInstruction.new("Narrator"),
+				GDCBytecodeSayInstruction.new("Hello"),
+				GDCBytecodeEndInstruction.new()
+			], "intro")
+		]),
+		"intro"
+	)
+	_check(lines == ["Hello"] and speakers == ["Narrator"], "Expected interpreter to execute speaker and Say instructions.")
+	_check(interpreter._state.status == GDCExecutionStatus.Status.WAITING_FOR_INPUT, "Expected Say to wait for input.")
+	interpreter.free()
+
+
+func _test_interpreter_wait_modes_and_auto_advance() -> void:
+	var interpreter := GDCInterpreter.new()
+	var lines: Array[String] = []
+	interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+		lines.append(text)
+	)
+	interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.SECONDS, 1.0),
+				GDCBytecodeSayInstruction.new("After seconds"),
+				GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.FRAMES, 0.0, 2),
+				GDCBytecodeSayInstruction.new("After frames")
+			], "intro")
+		]),
+		"intro"
+	)
+	interpreter._process(0.5)
+	_check(lines.is_empty(), "Expected seconds wait to remain active before its duration.")
+	interpreter._process(0.5)
+	_check(lines == ["After seconds"], "Expected seconds wait to resume execution.")
+	interpreter.advance()
+	_check(interpreter._state.status == GDCExecutionStatus.Status.WAITING_FOR_TIMER, "Expected process-frame wait to start.")
+	interpreter._process(1.0 / 60.0)
+	_check(lines == ["After seconds"], "Expected process-frame wait to require both frames.")
+	interpreter._process(1.0 / 60.0)
+	_check(lines == ["After seconds", "After frames"], "Expected process-frame wait to resume execution.")
+	interpreter.free()
+
+	var physics_interpreter := GDCInterpreter.new()
+	var physics_lines: Array[String] = []
+	physics_interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+		physics_lines.append(text)
+	)
+	physics_interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES, 0.0, 2),
+				GDCBytecodeSayInstruction.new("After physics")
+			], "intro")
+		]),
+		"intro"
+	)
+	physics_interpreter._physics_process(1.0 / 60.0)
+	_check(physics_lines.is_empty(), "Expected physics wait to require both physics frames.")
+	physics_interpreter._physics_process(1.0 / 60.0)
+	_check(physics_lines == ["After physics"], "Expected physics wait to resume execution.")
+	physics_interpreter.free()
+
+
+func _test_interpreter_choices_switch_and_end() -> void:
+	var interpreter := GDCInterpreter.new()
+	var lines: Array[String] = []
+	var events: Array[String] = []
+	var finished: Array[String] = []
+	interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+		lines.append(text)
+	)
+	interpreter.event_requested.connect(func(identifier: String) -> void:
+		events.append(identifier)
+	)
+	interpreter.dialogue_finished.connect(func(identifier: String) -> void:
+		finished.append(identifier)
+	)
+	interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeChoiceInstruction.new([
+					GDCBytecodeChoiceOption.new("Choose", [
+						GDCBytecodeEventInstruction.new("selected"),
+						GDCBytecodeEndInstruction.new(),
+						GDCBytecodeSayInstruction.new("Never")
+					])
+				]),
+				GDCBytecodeSayInstruction.new("Never parent")
+			], "intro")
+		]),
+		"intro"
+	)
+	_check(interpreter._state.status == GDCExecutionStatus.Status.WAITING_FOR_CHOICE, "Expected choice instruction to wait for selection.")
+	interpreter.select_choice(0)
+	_check(events == ["selected"], "Expected selected option event.")
+	_check(lines.is_empty(), "Expected nested End to stop all execution immediately.")
+	_check(finished == ["intro"], "Expected nested End to finish the dialogue.")
+	interpreter.free()
+
+	var switch_interpreter := GDCInterpreter.new()
+	var switched_lines: Array[String] = []
+	switch_interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+		switched_lines.append(text)
+	)
+	switch_interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeSwitchInstruction.new("target"),
+				GDCBytecodeSayInstruction.new("Old dialogue")
+			], "intro"),
+			GDCBytecodeDialogue.new([
+				GDCBytecodeSayInstruction.new("Target dialogue")
+			], "target")
+		]),
+		"intro"
+	)
+	_check(switched_lines == ["Target dialogue"], "Expected Switch to abandon the old dialogue and execute the target.")
+	switch_interpreter.free()
+
+
+func _test_interpreter_input_pause_and_stop() -> void:
+	var action := "gdc_native_interpreter_advance"
+	if InputMap.has_action(action):
+		InputMap.erase_action(action)
+	InputMap.add_action(action)
+
+	var interpreter := GDCInterpreter.new()
+	var lines: Array[String] = []
+	interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+		lines.append(text)
+	)
+	interpreter.set_advance_input(action)
+	interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeSayInstruction.new("First"),
+				GDCBytecodeSayInstruction.new("Second")
+			], "intro")
+		]),
+		"intro"
+	)
+	interpreter.pause()
+	Input.action_press(action)
+	interpreter._process(1.0)
+	Input.action_release(action)
+	_check(lines == ["First"], "Expected paused interpreter to ignore advance input.")
+	interpreter.resume()
+	Input.action_press(action)
+	interpreter._process(0.0)
+	Input.action_release(action)
+	_check(lines == ["First", "Second"], "Expected resumed interpreter to accept advance input.")
+	interpreter.stop()
+	_check(interpreter._state.status == GDCExecutionStatus.Status.STOPPED, "Expected Stop to clear interpreter execution.")
+	interpreter.free()
+	InputMap.erase_action(action)
 
 
 func _test_parent_and_speaker_tokens() -> void:
