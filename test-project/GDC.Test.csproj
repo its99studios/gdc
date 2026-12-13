@@ -8,11 +8,11 @@
     <Nullable>enable</Nullable>
     <IsTestProject>true</IsTestProject>
     <TestFramework>GdUnit4</TestFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/.godot/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="GDC.Mono.Tests/**/*.cs" />
-    <Compile Remove=".godot/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>
