@@ -5,6 +5,7 @@ const LexerScript = preload("res://Language/GDCLexer.gd")
 const ParserScript = preload("res://Language/GDCParser.gd")
 const ProjectCompilerScript = preload("res://Project/GDCProjectCompiler.gd")
 const InterpreterScript = preload("res://Runtime/GDCInterpreter.gd")
+const EditorPluginScript = preload("res://addons/gdc/gdc_editor_plugin.gd")
 
 var _failures: int = 0
 
@@ -47,6 +48,7 @@ func _initialize() -> void:
 	_test_runtime_loader_cache_and_static_api()
 	_test_project_compile_load_and_interpret_end_to_end()
 	_test_interpreter_runtime_parity_edges()
+	_test_editor_plugin_script_is_available()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -1234,6 +1236,10 @@ func _test_interpreter_runtime_parity_edges() -> void:
 	stop_interpreter.stop()
 	_check(stopped == ["intro"] and stopped_finished == ["intro"], "Expected Stop to emit stopped and finished exactly once.")
 	stop_interpreter.free()
+
+
+func _test_editor_plugin_script_is_available() -> void:
+	_check(EditorPluginScript != null, "Expected the GDC editor plugin script to preload.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
