@@ -80,7 +80,7 @@ func compile(project_path: String) -> GDCProjectCompilationResult:
 
 	if not diagnostics.is_empty() or validation_diagnostics.is_empty():
 		for source in compiled_sources:
-			var output_directory := source.output_path.get_base_dir()
+			var output_directory: String = str(source.output_path).get_base_dir()
 			var make_directory_error := DirAccess.make_dir_recursive_absolute(output_directory)
 			if make_directory_error != OK:
 				var directory_diagnostic := GDCCompilationDiagnostic.new(
@@ -124,20 +124,23 @@ func _enumerate_source_files(project_root: String) -> Array[String]:
 
 	while not directories.is_empty():
 		var current_directory: String = directories.pop_back()
-		for file_name in DirAccess.get_files_at(current_directory):
+		var directory_access := DirAccess.open(current_directory)
+		if directory_access == null:
+			continue
+
+		for file_name in directory_access.get_files():
 			if file_name.get_extension().to_lower() == "gdc2":
 				source_files.append(current_directory.path_join(file_name))
 
-		for directory_name in DirAccess.get_directories_at(current_directory):
+		for directory_name in directory_access.get_directories():
 			if directory_name in EXCLUDED_DIRECTORIES:
 				continue
 			if current_directory == project_root and directory_name == "addons":
 				continue
-
-			var directory_path := current_directory.path_join(directory_name)
-			if DirAccess.is_link(directory_path):
+			if directory_access.is_link(directory_name):
 				continue
-			directories.append(directory_path)
+
+			directories.append(current_directory.path_join(directory_name))
 
 	return source_files
 

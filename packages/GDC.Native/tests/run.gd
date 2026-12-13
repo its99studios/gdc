@@ -3,6 +3,7 @@ extends SceneTree
 
 const LexerScript = preload("res://Language/GDCLexer.gd")
 const ParserScript = preload("res://Language/GDCParser.gd")
+const ProjectCompilerScript = preload("res://Project/GDCProjectCompiler.gd")
 
 var _failures: int = 0
 
@@ -751,7 +752,7 @@ func _test_project_compiler_source_discovery_and_exclusions() -> void:
 	_write_temp_source(root, "addons/example/plugin.gdc2", "character Plugin\ndialogue start:\n\tend\n")
 	_write_temp_source(root, "Characters/addons/Dialogue.gdc2", "character Dialogue\ndialogue start:\n\tend\n")
 
-	var result := GDCProjectCompiler.new().compile(root)
+	var result := ProjectCompilerScript.new().compile(root)
 	_check(result.is_valid(), "Expected project compilation to succeed.")
 	_check(result.compiled_files.size() == 4, "Expected recursive source discovery with only root addons and generated folders excluded.")
 	_check(FileAccess.file_exists(root.path_join(".godot/gdc/Characters/Player.gdcb")), "Expected compiled bytecode to preserve the Characters relative path.")
@@ -771,7 +772,7 @@ func _test_project_compiler_invalid_sources_and_project_validation() -> void:
 	stale_file.store_buffer(PackedByteArray([1, 2, 3]))
 	stale_file.close()
 
-	var invalid_result := GDCProjectCompiler.new().compile(root)
+	var invalid_result := ProjectCompilerScript.new().compile(root)
 	_check(not invalid_result.is_valid(), "Expected an invalid source to fail project compilation.")
 	_check(invalid_result.compiled_files.size() == 1, "Expected valid source files to compile despite a separate invalid source.")
 	_check(not FileAccess.file_exists(stale_output), "Expected stale bytecode for an invalid source to be removed.")
@@ -780,7 +781,7 @@ func _test_project_compiler_invalid_sources_and_project_validation() -> void:
 
 	var invalid_project := _create_temp_project()
 	_write_temp_source(invalid_project, "Characters/Child.gdc2", "extends MissingParent\ncharacter Child\ndialogue start:\n\tswitch missing\n\tend\n")
-	var project_result := GDCProjectCompiler.new().compile(invalid_project)
+	var project_result := ProjectCompilerScript.new().compile(invalid_project)
 	_check(not project_result.is_valid(), "Expected project-wide validation errors to fail compilation.")
 	_check(project_result.diagnostics.is_empty(), "Expected valid individual files to reach project validation.")
 	_check(project_result.validation_diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ004"), "Expected missing parent validation.")
@@ -794,7 +795,7 @@ func _test_project_compiler_cross_file_inheritance() -> void:
 	var root := _create_temp_project()
 	_write_temp_source(root, "Characters/Child.gdc2", "extends Parent\ncharacter Child\ndialogue start:\n\tend\n")
 	_write_temp_source(root, "Characters/Parent.gdc2", "character Parent\ndialogue start:\n\tend\n")
-	var result := GDCProjectCompiler.new().compile(root)
+	var result := ProjectCompilerScript.new().compile(root)
 	_check(result.is_valid(), "Expected cross-file parent references to validate.")
 	_check(result.compiled_files.size() == 2, "Expected both parent and child bytecode files.")
 	_remove_temp_project(root)
