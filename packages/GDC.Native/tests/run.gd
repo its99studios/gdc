@@ -34,6 +34,9 @@ func _initialize() -> void:
 	_test_compiler_diagnostics()
 	_test_project_dialogue_resolution()
 	_test_project_validation()
+	_test_project_compiler_source_discovery_and_exclusions()
+	_test_project_compiler_invalid_sources_and_project_validation()
+	_test_project_compiler_cross_file_inheritance()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -735,6 +738,89 @@ func _test_project_validation() -> void:
 	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ003"), "Expected duplicate dialogue identifiers to be diagnosed.")
 	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ004"), "Expected missing parent characters to be diagnosed.")
 	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ005"), "Expected inheritance cycles to be diagnosed.")
+
+
+
+func _test_project_compiler_source_discovery_and_exclusions() -> void:
+	var root := _create_temp_project()
+	_write_temp_source(root, "Characters/Player.gdc2", "character Player\ndialogue start:\n\tend\n")
+	_write_temp_source(root, "Quests/Main/Introduction.gdc2", "character Introduction\ndialogue start:\n\tend\n")
+	_write_temp_source(root, "dialogue/merchant.gdc2", "character Merchant\ndialogue start:\n\tend\n")
+	_write_temp_source(root, ".godot/generated.gdc2", "character Generated\ndialogue start:\n\tend\n")
+	_write_temp_source(root, ".git/hooks/example.gdc2", "character GitFile\ndialogue start:\n\tend\n")
+	_write_temp_source(root, "addons/example/plugin.gdc2", "character Plugin\ndialogue start:\n\tend\n")
+	_write_temp_source(root, "Characters/addons/Dialogue.gdc2", "character Dialogue\ndialogue start:\n\tend\n")
+
+	var result := GDCProjectCompiler.new().compile(root)
+	_check(result.is_valid(), "Expected project compilation to succeed.")
+	_check(result.compiled_files.size() == 4, "Expected recursive source discovery with only root addons and generated folders excluded.")
+	_check(FileAccess.file_exists(root.path_join(".godot/gdc/Characters/Player.gdcb")), "Expected compiled bytecode to preserve the Characters relative path.")
+	_check(FileAccess.file_exists(root.path_join(".godot/gdc/Quests/Main/Introduction.gdcb")), "Expected nested quest bytecode output.")
+	_check(FileAccess.file_exists(root.path_join(".godot/gdc/Characters/addons/Dialogue.gdcb")), "Expected nested addons folders to be included.")
+	_check(not FileAccess.file_exists(root.path_join(".godot/gdc/addons/example/plugin.gdcb")), "Expected the root addons folder to be excluded.")
+	_remove_temp_project(root)
+
+
+func _test_project_compiler_invalid_sources_and_project_validation() -> void:
+	var root := _create_temp_project()
+	_write_temp_source(root, "valid/Player.gdc2", "character Player\ndialogue start:\n\tend\n")
+	var invalid_source := _write_temp_source(root, "invalid/Bad.gdc2", "character Bad\ndialogue start:\n\tsay \"Hello\" $\n\tend\n")
+	var stale_output := root.path_join(".godot/gdc/invalid/Bad.gdcb")
+	DirAccess.make_dir_recursive_absolute(stale_output.get_base_dir())
+	var stale_file := FileAccess.open(stale_output, FileAccess.WRITE)
+	stale_file.store_buffer(PackedByteArray([1, 2, 3]))
+	stale_file.close()
+
+	var invalid_result := GDCProjectCompiler.new().compile(root)
+	_check(not invalid_result.is_valid(), "Expected an invalid source to fail project compilation.")
+	_check(invalid_result.compiled_files.size() == 1, "Expected valid source files to compile despite a separate invalid source.")
+	_check(not FileAccess.file_exists(stale_output), "Expected stale bytecode for an invalid source to be removed.")
+	_check(invalid_result.diagnostics.any(func(diagnostic): return diagnostic.source_path == invalid_source), "Expected source-specific compilation diagnostics.")
+	_remove_temp_project(root)
+
+	var invalid_project := _create_temp_project()
+	_write_temp_source(invalid_project, "Characters/Child.gdc2", "extends MissingParent\ncharacter Child\ndialogue start:\n\tswitch missing\n\tend\n")
+	var project_result := GDCProjectCompiler.new().compile(invalid_project)
+	_check(not project_result.is_valid(), "Expected project-wide validation errors to fail compilation.")
+	_check(project_result.diagnostics.is_empty(), "Expected valid individual files to reach project validation.")
+	_check(project_result.validation_diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ004"), "Expected missing parent validation.")
+	_check(project_result.validation_diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ006"), "Expected unresolved switch validation.")
+	_check(project_result.compiled_files.is_empty(), "Expected no bytecode outputs when project validation fails.")
+	_check(not FileAccess.file_exists(invalid_project.path_join(".godot/gdc/Characters/Child.gdcb")), "Expected failed project validation to prevent bytecode output.")
+	_remove_temp_project(invalid_project)
+
+
+func _test_project_compiler_cross_file_inheritance() -> void:
+	var root := _create_temp_project()
+	_write_temp_source(root, "Characters/Child.gdc2", "extends Parent\ncharacter Child\ndialogue start:\n\tend\n")
+	_write_temp_source(root, "Characters/Parent.gdc2", "character Parent\ndialogue start:\n\tend\n")
+	var result := GDCProjectCompiler.new().compile(root)
+	_check(result.is_valid(), "Expected cross-file parent references to validate.")
+	_check(result.compiled_files.size() == 2, "Expected both parent and child bytecode files.")
+	_remove_temp_project(root)
+
+
+func _create_temp_project() -> String:
+	var root := OS.get_user_data_dir().path_join("GDCNativeTests_%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(root)
+	return root
+
+
+func _write_temp_source(root: String, relative_path: String, source: String) -> String:
+	var path := root.path_join(relative_path)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(source)
+	file.close()
+	return path
+
+
+func _remove_temp_project(path: String) -> void:
+	for file_name in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file_name))
+	for directory_name in DirAccess.get_directories_at(path):
+		_remove_temp_project(path.path_join(directory_name))
+	DirAccess.remove_absolute(path)
 
 
 func _test_parent_and_speaker_tokens() -> void:
