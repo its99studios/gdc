@@ -73,7 +73,8 @@ public sealed class GDCParserTests
 
 		Assert.True(lowering.is_valid, string.Join(Environment.NewLine, lowering.diagnostics.Select(d => d.message)));
 		GDCWaitInstruction bytecodeWait = Assert.IsType<GDCWaitInstruction>(
-			Assert.Single(lowering.dialogues[0].instructions));
+			lowering.dialogues[0].instructions[0]);
+		Assert.IsType<GDCEndInstruction>(lowering.dialogues[0].instructions[1]);
 		Assert.Equal(GDCWaitUnit.Seconds, bytecodeWait.unit);
 		Assert.Equal(2.5f, bytecodeWait.seconds);
 	}
