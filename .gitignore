@@ -6,3 +6,4 @@ bin/
 obj/
 
 .vscode/settings.json
+/test-project/.godot/
