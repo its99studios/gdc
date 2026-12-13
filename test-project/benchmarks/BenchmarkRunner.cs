@@ -46,6 +46,9 @@ public partial class BenchmarkRunner : Node
             if (!compilation.is_valid || compilation.bytecode is null)
             {
                 GD.PushError($"Benchmark fixture failed to compile: {name}");
+                foreach (GDCCompilationDiagnostic diagnostic in compilation.diagnostics)
+                    GD.PushError($"  [{diagnostic.stage}/{diagnostic.code}] line {diagnostic.location.line}, column {diagnostic.location.column}: {diagnostic.message}");
+                GD.Print($"Failed fixture source:\n{source}");
                 failed = true;
                 break;
             }
@@ -57,7 +60,7 @@ public partial class BenchmarkRunner : Node
                 bytecodeFile = reader.Read(stream);
 
             int expectedDialogues = kind == "switches" ? count + 1 : 1;
-            int expectedEvents = kind == "switches" ? count + 1 : count;
+            int expectedEvents = kind == "switches" ? count + 1 : kind == "choices" ? 1 : count;
             int operations = count;
 
             if (!RecordPhase(csv, rawCsv, name, "compile", () =>
@@ -98,7 +101,7 @@ public partial class BenchmarkRunner : Node
                 interpreter.Start(bytecodeFile, "main");
                 bool valid = finished && observedEvents == expectedEvents;
                 if (kind == "choices")
-                    valid &= observedChoices == count;
+                    valid &= observedChoices == 1;
                 interpreter.Free();
                 return valid;
             }, operations, expectedEvents))
@@ -130,10 +133,10 @@ public partial class BenchmarkRunner : Node
         if (kind == "choices")
         {
             source.AppendLine("dialogue main:");
+            source.AppendLine("\tchoice:");
             for (int index = 0; index < count; index++)
             {
-                source.AppendLine("\tchoice:");
-                source.AppendLine("\t\t\"Continue\":");
+                source.Append("\t\t\"Continue ").Append(index).AppendLine("\":");
                 source.Append("\t\t\tevent selected_").Append(index).AppendLine();
             }
             source.AppendLine("\tend");
