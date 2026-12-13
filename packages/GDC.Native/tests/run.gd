@@ -414,6 +414,8 @@ func _test_bytecode_leb128() -> void:
 	_check(not non_canonical.success, "Expected non-canonical LEB128 to be rejected.")
 	var truncated := GDCLEB128.decode_unsigned(PackedByteArray([0x80]))
 	_check(not truncated.success, "Expected truncated LEB128 to be rejected.")
+	var overlong := GDCLEB128.decode_unsigned(PackedByteArray([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01]))
+	_check(not overlong.success, "Expected values beyond signed 64-bit range to be rejected.")
 
 
 func _test_bytecode_string_table() -> void:
@@ -426,6 +428,8 @@ func _test_bytecode_string_table() -> void:
 	_check(duplicate_index == hello_index, "Expected duplicate typed strings to reuse their index.")
 	_check(same_text_other_type != hello_index, "Expected identical text with different types to use separate entries.")
 
+	var unicode_index := table.add(GDCBytecodeStringTable.CHARACTER_NAME, "é")
+	_check(unicode_index == 3, "Expected Unicode strings to receive the next string index.")
 	var bytes := table.serialize()
 	var decoded := GDCBytecodeStringTable.deserialize(bytes)
 	_check(decoded.success, "Expected serialized string table to deserialize.")
@@ -434,9 +438,13 @@ func _test_bytecode_string_table() -> void:
 		_check(restored.count == 3, "Expected all unique typed strings to be restored.")
 		_check(restored.get_string(0) == "Hello", "Expected UTF-8 string content to survive round-trip.")
 		_check(restored.get_string(1) == "Player", "Expected character name to survive round-trip.")
+		_check(restored.get_string(3) == "é", "Expected multibyte UTF-8 content to survive round-trip.")
 		_check(restored.get_string_type(1) == GDCBytecodeStringTable.CHARACTER_NAME, "Expected string type metadata to survive round-trip.")
 		_check(decoded.offset == bytes.size(), "Expected string table deserializer to report the end offset.")
 
+
+	var invalid_utf8 := GDCBytecodeStringTable.deserialize(PackedByteArray([0x01, 0x00, 0x01, 0xFF]))
+	_check(not invalid_utf8.success, "Expected invalid UTF-8 string data to be rejected.")
 
 func _test_bytecode_file_and_compatibility() -> void:
 	var dialogue := GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "start")

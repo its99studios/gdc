@@ -89,6 +89,8 @@ static func deserialize(data: PackedByteArray, start_offset: int = 0) -> Diction
 
 		var string_bytes := data.slice(offset, offset + byte_length)
 		var value := string_bytes.get_string_from_utf8()
+		if value.to_utf8_buffer() != string_bytes:
+			return {"success": false, "error": "The string table contains invalid UTF-8 data.", "offset": offset}
 		offset += byte_length
 
 		var added_index := table.add(string_type, value)

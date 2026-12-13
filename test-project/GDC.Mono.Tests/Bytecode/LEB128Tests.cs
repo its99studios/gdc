@@ -13,7 +13,7 @@ public class LEB128Tests
 	[InlineData(300UL)]
 	[InlineData(16_383UL)]
 	[InlineData(16_384UL)]
-	[InlineData(ulong.MaxValue)]
+	[InlineData(long.MaxValue)]
 	public void WriteUnsigned_ThenReadUnsigned_ReturnsOriginalValue(ulong value)
 	{
 		using MemoryStream stream = new();
@@ -66,13 +66,23 @@ public class LEB128Tests
 	}
 
 	[Fact]
-	public void ReadUnsigned_WhenValueExceedsUInt64_ThrowsInvalidDataException()
+	public void ReadUnsigned_WhenValueExceedsSigned64_ThrowsInvalidDataException()
 	{
 		using MemoryStream stream = new(Enumerable.Repeat((byte)0xFF, 9).Append((byte)0x02).ToArray());
 		using BinaryReader reader = new(stream);
 
 		Assert.Throws<InvalidDataException>(() => LEB128.ReadUnsigned(reader));
 	}
+
+	[Fact]
+	public void WriteUnsigned_WhenValueExceedsSigned64_ThrowsArgumentOutOfRangeException()
+	{
+		using MemoryStream stream = new();
+		using BinaryWriter writer = new(stream);
+
+		Assert.Throws<ArgumentOutOfRangeException>(() => LEB128.WriteUnsigned(writer, ulong.MaxValue));
+	}
+
 	[Theory]
 	[InlineData(new byte[] { 0x80, 0x00 })]
 	[InlineData(new byte[] { 0x81, 0x00 })]

@@ -5,6 +5,8 @@ public static class LEB128
 	public static void WriteUnsigned(BinaryWriter writer, ulong value)
 	{
 		ArgumentNullException.ThrowIfNull(writer);
+		if (value > long.MaxValue)
+			throw new ArgumentOutOfRangeException(nameof(value), "The LEB128 value exceeds the supported signed 64-bit range.");
 
 		while (value >= 0x80)
 		{
@@ -21,12 +23,12 @@ public static class LEB128
 
 		ulong value = 0;
 
-		for (int i = 0; i < 10; i++)
+		for (int i = 0; i < 9; i++)
 		{
 			byte currentByte = reader.ReadByte();
 
 			if (i == 9 && (currentByte & 0xFE) != 0)
-				throw new InvalidDataException("The LEB128 value exceeds the unsigned 64-bit range.");
+				throw new InvalidDataException("The LEB128 value exceeds the supported signed 64-bit range.");
 
 			value |= (ulong)(currentByte & 0x7F) << (i * 7);
 
@@ -39,6 +41,6 @@ public static class LEB128
 			}
 		}
 
-		throw new InvalidDataException("The LEB128 value is too long.");
+		throw new InvalidDataException("The LEB128 value exceeds the supported signed 64-bit range.");
 	}
 }
