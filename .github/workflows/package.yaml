@@ -1,0 +1,96 @@
+name: GDC Package
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Git tag whose source tree will be packaged
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package and Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Validate package contents
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for path in \
+            packages/GDC.Native/Bytecode \
+            packages/GDC.Native/Language \
+            packages/GDC.Native/Project \
+            packages/GDC.Native/Runtime \
+            packages/GDC.Native/Versioning \
+            packages/GDC.Native/addons/gdc/plugin.cfg \
+            packages/GDC.Native/addons/gdc/gdc_editor_plugin.gd; do
+            test -e "$path" || {
+              echo "GDC.Native package is missing: $path" >&2
+              exit 1
+            }
+          done
+
+          for path in \
+            packages/GDC.Mono/Bytecode \
+            packages/GDC.Mono/Language \
+            packages/GDC.Mono/Project \
+            packages/GDC.Mono/Runtime \
+            packages/GDC.Mono/Versioning \
+            packages/GDC.Mono/Properties \
+            packages/GDC.Mono/GDC.Mono.csproj; do
+            test -e "$path" || {
+              echo "GDC.Mono package is missing: $path" >&2
+              exit 1
+            }
+          done
+
+      - name: Create package archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+
+          (
+            cd packages/GDC.Native
+            zip -qr ../../dist/GDC.Native.zip \
+              Bytecode Language Project Runtime Versioning addons
+          )
+
+          (
+            cd packages/GDC.Mono
+            zip -qr ../../dist/GDC.Mono.zip \
+              Bytecode Language Project Runtime Versioning Properties GDC.Mono.csproj
+          )
+
+          unzip -t dist/GDC.Native.zip
+          unzip -t dist/GDC.Mono.zip
+
+      - name: Publish release assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: ${{ inputs.tag == 'latest' && 'GDC Latest' || format('GDC {0}', inputs.tag) }}
+          body: |
+            Packages built from the exact source tree at tag `${{ inputs.tag }}`.
+
+            - `GDC.Native.zip`: Godot GDScript implementation and editor plugin.
+            - `GDC.Mono.zip`: Godot .NET implementation.
+          files: |
+            dist/GDC.Native.zip
+            dist/GDC.Mono.zip
+          prerelease: ${{ inputs.tag == 'latest' }}
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
