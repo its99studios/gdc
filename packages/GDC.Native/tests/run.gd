@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_test_speaker_prefixed_say()
 	_test_nested_choices_and_multiple_parents()
 	_test_empty_dialogue_speaker_override()
+	_test_missing_instruction_operands()
 	_test_end_inside_choice_option()
 	_test_parser_errors_and_recovery()
 	_test_malformed_choice_option_recovery()
@@ -229,6 +230,36 @@ func _test_empty_dialogue_speaker_override() -> void:
 
 	var whitespace_override := _parse("character Player\ndialogue greeting as \"   \":\n\tend\n")
 	_check(not whitespace_override.is_valid(), "Expected a whitespace-only dialogue speaker override to be rejected.")
+
+
+func _test_missing_instruction_operands() -> void:
+	var result := _parse("""character Player
+dialogue greeting:
+	say
+	speaker
+	wait
+	event
+	switch
+	end
+""")
+	_check(not result.is_valid(), "Expected missing instruction operands to be diagnosed.")
+	if result.file.dialogues.is_empty():
+		_check(false, "Expected the dialogue to remain available after operand errors.")
+		return
+	_check(result.file.dialogues[0].instructions.size() == 1, "Expected incomplete say, speaker, wait, event, and switch instructions to be omitted.")
+	if not result.file.dialogues[0].instructions.is_empty():
+		_check(result.file.dialogues[0].instructions[0] is GDCEndInstruction, "Expected only the valid end instruction to remain.")
+
+	var missing_identifier := _parse("""character Player
+dialogue :
+	end
+dialogue valid:
+	end
+""")
+	_check(not missing_identifier.is_valid(), "Expected a missing dialogue identifier to be diagnosed.")
+	_check(missing_identifier.file.dialogues.size() == 1, "Expected the incomplete dialogue declaration to be omitted.")
+	if not missing_identifier.file.dialogues.is_empty():
+		_check(missing_identifier.file.dialogues[0].identifier == "valid", "Expected recovery to preserve the following valid dialogue.")
 
 
 func _test_end_inside_choice_option() -> void:

@@ -61,7 +61,8 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 				else:
 					_dialogue_identifiers[dialogue.identifier] = true
 
-			dialogues.append(dialogue)
+			if not dialogue.identifier.is_empty():
+				dialogues.append(dialogue)
 
 		else:
 			_error("Expected 'character' or 'dialogue'.")
@@ -82,6 +83,10 @@ func _parse_dialogue() -> GDCDialogue:
 	var identifier := _consume_identifier(
 		"Expected a dialogue identifier."
 	)
+	if identifier.is_empty():
+		_synchronize_line()
+		return GDCDialogue.new()
+
 	var speaker_override := ""
 	if _match_keyword("as"):
 		if _check(GDCToken.Type.STRING):
@@ -152,25 +157,35 @@ func _parse_instruction_block(
 			continue
 
 		if _match_keyword("say"):
-			instructions.append(_parse_say())
+			var say_instruction := _parse_say()
+			if say_instruction != null:
+				instructions.append(say_instruction)
 
 		elif _match_keyword("speaker"):
-			instructions.append(_parse_speaker())
+			var speaker_instruction := _parse_speaker()
+			if speaker_instruction != null:
+				instructions.append(speaker_instruction)
 
 		elif _match_keyword("wait"):
-			instructions.append(_parse_wait())
+			var wait_instruction := _parse_wait()
+			if wait_instruction != null:
+				instructions.append(wait_instruction)
 
 		elif _match_keyword("choice"):
 			instructions.append(_parse_choice())
 
 		elif _match_keyword("event"):
-			instructions.append(_parse_event())
+			var event_instruction := _parse_event()
+			if event_instruction != null:
+				instructions.append(event_instruction)
 
 		elif _match_keyword("autoadvance"):
 			_parse_autoadvance(instructions)
 		
 		elif _match_keyword("switch"):
-			instructions.append(_parse_switch())
+			var switch_instruction := _parse_switch()
+			if switch_instruction != null:
+				instructions.append(switch_instruction)
 
 		else:
 			_error("Unexpected instruction.")
@@ -184,10 +199,12 @@ func _parse_instruction_block(
 
 # Parses a say instruction.
 func _parse_say() -> GDCSayInstruction:
-	var text := _consume_string(
-		"Expected dialogue text after 'say'."
-	)
+	if not _check(GDCToken.Type.STRING):
+		_consume_string("Expected dialogue text after 'say'.")
+		_consume_line_end()
+		return null
 
+	var text := str(_advance().value)
 	var instruction := GDCSayInstruction.new(text)
 
 	_consume_line_end()
@@ -197,10 +214,12 @@ func _parse_say() -> GDCSayInstruction:
 
 # Parses either a speaker change or a speaker-prefixed say.
 func _parse_speaker() -> GDCInstruction:
-	var speaker := _consume_identifier(
-		"Expected a speaker identifier."
-	)
+	if not _check(GDCToken.Type.IDENTIFIER):
+		_consume_identifier("Expected a speaker identifier.")
+		_consume_line_end()
+		return null
 
+	var speaker := str(_advance().value)
 	if _match_keyword("say"):
 		var text := _consume_string(
 			"Expected dialogue text after 'say'."
@@ -222,9 +241,12 @@ func _parse_speaker() -> GDCInstruction:
 
 # Parses a wait instruction.
 func _parse_wait() -> GDCWaitInstruction:
-	var duration := _consume_number(
-		"Expected a duration after 'wait'."
-	)
+	if not _check(GDCToken.Type.NUMBER):
+		_consume_number("Expected a duration after 'wait'.")
+		_consume_line_end()
+		return null
+
+	var duration := _consume_number("Expected a duration after 'wait'.")
 	var unit := _parse_wait_unit()
 
 	if duration < 0.0:
@@ -251,12 +273,13 @@ func _parse_wait_unit() -> GDCWaitInstruction.Unit:
 
 # Parses an event instruction.
 func _parse_event() -> GDCEventInstruction:
-	var identifier := _consume_identifier(
-		"Expected an event identifier."
-	)
+	if not _check(GDCToken.Type.IDENTIFIER):
+		_consume_identifier("Expected an event identifier.")
+		_consume_line_end()
+		return null
 
+	var identifier := str(_advance().value)
 	_consume_line_end()
-
 	return GDCEventInstruction.new(identifier)
 
 
@@ -365,12 +388,13 @@ func _parse_choice() -> GDCChoiceInstruction:
 
 # Parses a switch instruction.
 func _parse_switch() -> GDCSwitchInstruction:
-	var identifier := _consume_identifier(
-		"Expected a dialogue identifier after 'switch'."
-	)
+	if not _check(GDCToken.Type.IDENTIFIER):
+		_consume_identifier("Expected a dialogue identifier after 'switch'.")
+		_consume_line_end()
+		return null
 
+	var identifier := str(_advance().value)
 	_consume_line_end()
-
 	return GDCSwitchInstruction.new(identifier)
 
 # Consumes an identifier.
