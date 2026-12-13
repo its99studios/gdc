@@ -43,6 +43,8 @@ func _initialize() -> void:
 	_test_interpreter_wait_modes_and_auto_advance()
 	_test_interpreter_choices_switch_and_end()
 	_test_interpreter_input_pause_and_stop()
+	_test_runtime_loader_path_and_uid()
+	_test_runtime_loader_cache_and_static_api()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -995,6 +997,71 @@ func _test_interpreter_input_pause_and_stop() -> void:
 	_check(interpreter._state.status == GDCExecutionStatus.Status.STOPPED, "Expected Stop to clear interpreter execution.")
 	interpreter.free()
 	InputMap.erase_action(action)
+
+
+
+func _test_runtime_loader_path_and_uid() -> void:
+	var root := _create_temp_project()
+	var source_path := _write_temp_source(root, "Characters/Player.gdc2", "character Player\ndialogue start:\n\tend\n")
+	var project_root := ProjectSettings.globalize_path("res://")
+	var relative_path := source_path.substr(project_root.length()).trim_prefix("/")
+	var resource_path := "res://%s" % relative_path
+	var output_path := root.path_join(".godot/gdc/Characters/Player.gdcb")
+
+	var missing_bytecode := GDCDialogueLoader.new(root).load(resource_path)
+	_check(not missing_bytecode.is_valid() and missing_bytecode.diagnostic.code == "LOAD003", "Expected missing bytecode to produce LOAD003.")
+
+	var compile_result := ProjectCompilerScript.new().compile(root)
+	_check(compile_result.is_valid(), "Expected loader fixture project to compile.")
+	var loader := GDCDialogueLoader.new(root)
+	var loaded := loader.load(resource_path)
+	_check(loaded.is_valid(), "Expected source path loading to succeed.")
+	if loaded.is_valid():
+		_check(loaded.bytecode_file.character_name == "Player", "Expected loader to return the compiled bytecode file.")
+
+	var uid_id := ResourceUID.create_id()
+	ResourceUID.add_id(uid_id, resource_path)
+	var uid := ResourceUID.id_to_text(uid_id)
+	var uid_loaded := GDCDialogueLoader.new(root).load(uid)
+	_check(uid_loaded.is_valid(), "Expected UID loading to resolve to the source path.")
+	ResourceUID.remove_id(uid_id)
+
+	var missing_source := loader.load("res://missing/Player.gdc2")
+	_check(not missing_source.is_valid() and missing_source.diagnostic.code == "LOAD001", "Expected missing source to produce LOAD001.")
+	var invalid_uid := loader.load("uid://<invalid>")
+	_check(not invalid_uid.is_valid() and invalid_uid.diagnostic.code == "LOAD002", "Expected unresolved UID to produce LOAD002.")
+	var invalid_extension := loader.load("res://Characters/Player.txt")
+	_check(not invalid_extension.is_valid() and invalid_extension.diagnostic.code == "LOAD005", "Expected non-GDC source paths to produce LOAD005.")
+
+	GDC.clear_cache()
+	_remove_temp_project(root)
+
+
+func _test_runtime_loader_cache_and_static_api() -> void:
+	var root := _create_temp_project()
+	var source_path := _write_temp_source(root, "Characters/Player.gdc2", "character Player\ndialogue start:\n\tend\n")
+	var project_root := ProjectSettings.globalize_path("res://")
+	var relative_path := source_path.substr(project_root.length()).trim_prefix("/")
+	var resource_path := "res://%s" % relative_path
+	var compilation := ProjectCompilerScript.new().compile(root)
+	_check(compilation.is_valid(), "Expected static loader fixture to compile.")
+
+	var loader := GDCDialogueLoader.new(root)
+	var first := loader.load(resource_path)
+	_check(first.is_valid(), "Expected first loader call to succeed.")
+	var output_path := root.path_join(".godot/gdc/Characters/Player.gdcb")
+	DirAccess.remove_absolute(output_path)
+	var cached := loader.load(resource_path)
+	_check(cached.is_valid(), "Expected cached bytecode to remain available after the file is removed.")
+	loader.clear_cache()
+	var after_clear := loader.load(resource_path)
+	_check(not after_clear.is_valid() and after_clear.diagnostic.code == "LOAD003", "Expected clearing the cache to require the bytecode file again.")
+
+	# The static API resolves paths relative to the active Godot project.
+	var static_missing := GDC.load("res://missing_native_loader_fixture.gdc2")
+	_check(not static_missing.is_valid() and static_missing.diagnostic.code == "LOAD001", "Expected the static loader API to return a structured missing-source diagnostic.")
+	GDC.clear_cache()
+	_remove_temp_project(root)
 
 
 func _test_parent_and_speaker_tokens() -> void:
