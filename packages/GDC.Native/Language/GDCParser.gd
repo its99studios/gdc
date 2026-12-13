@@ -424,7 +424,7 @@ func _consume_string(message: String, code: String = "PAR014") -> String:
 	if _check(GDCToken.Type.STRING):
 		return str(_advance().value)
 
-	_error(message)
+	_error(message, code)
 	return ""
 
 
