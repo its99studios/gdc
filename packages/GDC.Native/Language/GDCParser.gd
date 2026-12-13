@@ -331,7 +331,7 @@ func _parse_autoadvance(
 					previous.auto_advance_seconds = duration
 					previous.auto_advance_unit = unit
 			else:
-				_error("'autoadvance' must follow a 'say' instruction.", "PAR005")
+				_error("'autoadvance' must follow a 'say' instruction and may only be specified once.", "PAR005", command_token)
 
 	_consume_line_end()
 
