@@ -15,6 +15,7 @@ func _initialize() -> void:
 	_test_comments_and_line_endings()
 	_test_lexer_diagnostics()
 	_test_parser_diagnostics()
+	_test_parser_diagnostic_parity()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -122,9 +123,45 @@ dialogue greeting:
 	if result.parser_diagnostics.size() == 1:
 		var diagnostic: GDCParserDiagnostic = result.parser_diagnostics[0]
 		_check(diagnostic.code == "PAR003", "Expected the duplicate dialogue diagnostic code PAR003.")
-		_check(diagnostic.message == "Duplicate dialogue identifier 'greeting'.", "Expected the Mono-compatible duplicate dialogue message.")
-		_check(diagnostic.line == 4 and diagnostic.column == 1, "Expected the duplicate dialogue declaration's exact source location.")
+		_check(diagnostic.message == "Dialogue 'greeting' is declared more than once.", "Expected the Mono-compatible duplicate dialogue message.")
+		_check(diagnostic.line == 4 and diagnostic.column == 10, "Expected the duplicate dialogue declaration's exact source location.")
 	_check(result.errors.size() == result.parser_diagnostics.size(), "Expected legacy error strings to remain available alongside structured diagnostics.")
+
+
+
+
+func _test_parser_diagnostic_parity() -> void:
+	var cases := [
+		{
+			"source": "character Player\ndialogue greeting:\n\twait 2.5f\n\tend\n",
+			"code": "PAR007",
+			"message": "Frame waits must be whole numbers within the uint range.",
+			"line": 3,
+			"column": 2
+		},
+		{
+			"source": "character Player\ndialogue greeting:\n\tautoadvance 2frames\n\tend\n",
+			"code": "PAR018",
+			"message": "Supported autoadvance suffixes are 'f' for process frames and 'pf' for physics frames.",
+			"line": 3,
+			"column": 18
+		},
+		{
+			"source": "character Player\ndialogue greeting:\n\tchoice:\n\t\t\"Yes\":\n\t\t\tend\n\t\t\"Yes\":\n\t\t\tend\n\tend\n",
+			"code": "PAR011",
+			"message": "Choice option 'Yes' is duplicated.",
+			"line": 6,
+			"column": 3
+		}
+	]
+	for item in cases:
+		var result := _parse(item.source)
+		var matches = result.parser_diagnostics.filter(func(diagnostic): return diagnostic.code == item.code)
+		_check(matches.size() == 1, "Expected exactly one %s diagnostic." % item.code)
+		if matches.size() == 1:
+			var diagnostic: GDCParserDiagnostic = matches[0]
+			_check(diagnostic.message == item.message, "Expected Mono-compatible message for %s." % item.code)
+			_check(diagnostic.line == item.line and diagnostic.column == item.column, "Expected Mono-compatible source location for %s." % item.code)
 
 
 func _test_parent_and_speaker_tokens() -> void:

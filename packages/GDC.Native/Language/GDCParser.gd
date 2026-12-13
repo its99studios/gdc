@@ -26,11 +26,11 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 	_skip_newlines()
 
 	if _match_keyword("extends"):
-		var first_parent := _consume_identifier("Expected at least one parent character identifier.")
+		var first_parent := _consume_identifier("Expected at least one parent character name.")
 		if not first_parent.is_empty():
 			parents.append(first_parent)
 		while _match(GDCToken.Type.COMMA):
-			var parent := _consume_identifier("Expected a parent character identifier after ','.", "PAR013")
+			var parent := _consume_identifier("Expected a parent character name after ','.")
 			if not parent.is_empty():
 				if parent in parents:
 					_error("Parent character '%s' is listed more than once." % parent, "PAR016")
@@ -40,10 +40,10 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 		_skip_newlines()
 
 	if not _match_keyword("character"):
-		_error("A GDC file must begin with a character declaration.", "PAR001")
+		_error("A file must begin with a character declaration.", "PAR001")
 		return GDCParseResult.new(null, errors, p_lexer_diagnostics, diagnostics)
 
-	character = _consume_identifier("Expected a character identifier.", "PAR013")
+	character = _consume_identifier("Expected a character name after 'character'.")
 	_consume_line_end()
 	if character.is_empty():
 		return GDCParseResult.new(null, errors, p_lexer_diagnostics, diagnostics)
@@ -58,14 +58,15 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 
 		if _check_keyword("dialogue"):
 			var declaration_token := _advance()
-			var dialogue := _parse_dialogue()
+			var identifier_token := _peek()
+			var dialogue := _parse_dialogue(declaration_token)
 
 			if not dialogue.identifier.is_empty():
 				if _dialogue_identifiers.has(dialogue.identifier):
 					_report_error_at(
-						declaration_token,
-						"Duplicate dialogue identifier '%s'."
-						% dialogue.identifier
+						identifier_token,
+						"Dialogue '%s' is declared more than once." % dialogue.identifier,
+						"PAR003"
 					)
 				else:
 					_dialogue_identifiers[dialogue.identifier] = true
@@ -82,10 +83,8 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 
 
 # Parses a complete dialogue declaration.
-func _parse_dialogue() -> GDCDialogue:
-	var identifier := _consume_identifier(
-		"Expected a dialogue identifier."
-	)
+func _parse_dialogue(declaration_token: GDCToken) -> GDCDialogue:
+	var identifier := _consume_identifier("Expected a dialogue identifier.")
 	if identifier.is_empty():
 		_synchronize_line()
 		return GDCDialogue.new()
@@ -95,21 +94,21 @@ func _parse_dialogue() -> GDCDialogue:
 		if _check(GDCToken.Type.STRING):
 			var speaker_value := str(_advance().value)
 			if speaker_value.strip_edges().is_empty():
-				_error("A dialogue speaker override cannot be empty.", "PAR017")
+				_error("A dialogue speaker override cannot be empty.", "PAR017", tokens[current - 1])
 			else:
 				speaker_override = speaker_value
 		else:
-			speaker_override = _consume_identifier("Expected a speaker name after 'as'.", "PAR013")
+			speaker_override = _consume_identifier("Expected a speaker name after 'as'.")
 
 	_consume(
 		GDCToken.Type.COLON,
-		"Expected ':' after dialogue identifier."
+		"Expected ':' after the dialogue declaration."
 	)
 
 	_consume_line_end()
 
 	if not _match(GDCToken.Type.INDENT):
-		_error("Expected an indented dialogue block.", "PAR014")
+		_error("Expected an indented dialogue body.", "PAR014")
 		if not _is_at_end() and not _check_keyword("dialogue") and not _check(GDCToken.Type.DEDENT):
 			_synchronize_line()
 		return GDCDialogue.new()
@@ -118,13 +117,14 @@ func _parse_dialogue() -> GDCDialogue:
 
 	if not result.ended:
 		_error(
-			"Dialogue '%s' is missing its 'end' terminator."
-			% identifier
+			"Dialogue '%s' is missing its 'end' instruction." % identifier,
+			"PAR004",
+			declaration_token
 		)
 
 	_skip_newlines()
 	while result.ended and _check_keyword("end"):
-		_error("A dialogue can only have one 'end' instruction.", "PAR009")
+		_error("A dialogue can only have one 'end' instruction.", "PAR009", _peek())
 		_advance()
 		_consume_line_end()
 		_skip_newlines()
@@ -197,7 +197,7 @@ func _parse_instruction_block(
 				instructions.append(switch_instruction)
 
 		else:
-			_error("Unexpected instruction.", "PAR010")
+			_error("Unexpected token '%s' in instruction block." % _peek().lexeme, "PAR010")
 			_synchronize_line()
 
 	return {
@@ -209,7 +209,7 @@ func _parse_instruction_block(
 # Parses a say instruction.
 func _parse_say() -> GDCSayInstruction:
 	if not _check(GDCToken.Type.STRING):
-		_consume_string("Expected dialogue text after 'say'.", "PAR014")
+		_consume_string("Expected quoted dialogue text.")
 		_consume_line_end()
 		return null
 
@@ -224,14 +224,14 @@ func _parse_say() -> GDCSayInstruction:
 # Parses either a speaker change or a speaker-prefixed say.
 func _parse_speaker() -> GDCInstruction:
 	if not _check(GDCToken.Type.IDENTIFIER):
-		_consume_identifier("Expected a speaker identifier.", "PAR013")
+		_consume_identifier("Expected a speaker name.")
 		_consume_line_end()
 		return null
 
 	var speaker := str(_advance().value)
 	if _match_keyword("say"):
 		if not _check(GDCToken.Type.STRING):
-			_consume_string("Expected dialogue text after 'say'.")
+			_consume_string("Expected quoted dialogue text.")
 			_consume_line_end()
 			return null
 
@@ -248,18 +248,20 @@ func _parse_speaker() -> GDCInstruction:
 # Parses a wait instruction.
 func _parse_wait() -> GDCWaitInstruction:
 	if not _check(GDCToken.Type.NUMBER):
-		_consume_number("Expected a duration after 'wait'.", "PAR014")
+		_consume_number("Expected a wait duration.")
 		_consume_line_end()
 		return null
 
-	var duration := _consume_number("Expected a duration after 'wait'.")
+	var command_token: GDCToken = tokens[current - 1]
+	var duration := _consume_number("Expected a wait duration.")
 	var unit := _parse_wait_unit("wait", "PAR006")
 	var valid_duration := duration >= 0.0
 
-	if not valid_duration:
-		_error("Wait duration cannot be negative.", "PAR012")
-	if unit != GDCWaitInstruction.Unit.SECONDS and duration != floor(duration):
-		_error("Frame durations must be whole numbers.", "PAR007")
+	if not is_finite(duration) or duration < 0.0:
+		_error("Expected a finite, non-negative number.", "PAR012", command_token)
+		valid_duration = false
+	if unit != GDCWaitInstruction.Unit.SECONDS and (duration != floor(duration) or duration > 4294967295.0):
+		_error("Frame waits must be whole numbers within the uint range.", "PAR007", command_token)
 		valid_duration = false
 
 	_consume_line_end()
@@ -304,24 +306,25 @@ func _parse_autoadvance(
 		_consume_line_end()
 		return
 
+	var command_token: GDCToken = tokens[current - 1]
 	var duration := _consume_number("Expected an auto-advance duration.")
 	var errors_before_unit := errors.size()
 	var unit := _parse_wait_unit("autoadvance", "PAR018")
-	var valid_duration := duration >= 0.0 and errors.size() == errors_before_unit
-	if not valid_duration and duration < 0.0:
-		_error("Autoadvance duration cannot be negative.", "PAR012")
-	if unit != GDCWaitInstruction.Unit.SECONDS and duration != floor(duration):
-		_error("Frame durations must be whole numbers.", "PAR019")
+	var valid_duration := is_finite(duration) and duration >= 0.0 and errors.size() == errors_before_unit
+	if not is_finite(duration) or duration < 0.0:
+		_error("Expected a finite, non-negative number.", "PAR012", command_token)
+	if unit != GDCWaitInstruction.Unit.SECONDS and (duration != floor(duration) or duration > 4294967295.0):
+		_error("Frame auto-advance durations must be whole numbers within the uint range.", "PAR019", command_token)
 		valid_duration = false
 
 	if valid_duration:
 		if instructions.is_empty():
-			_error("'autoadvance' must follow a 'say' instruction.", "PAR005")
+			_error("'autoadvance' must follow a 'say' instruction and may only be specified once.", "PAR005", command_token)
 		else:
 			var previous = instructions.back()
 			if previous is GDCSayInstruction:
 				if previous.has_auto_advance:
-					_error("A say instruction cannot have multiple autoadvance declarations.", "PAR005")
+					_error("'autoadvance' must follow a 'say' instruction and may only be specified once.", "PAR005", command_token)
 				else:
 					previous.has_auto_advance = true
 					previous.auto_advance_seconds = duration
@@ -343,7 +346,7 @@ func _parse_choice() -> GDCChoiceInstruction:
 	_consume_line_end()
 
 	if not _check(GDCToken.Type.INDENT):
-		_error("A choice block must contain at least one option.", "PAR014")
+		_error("Expected an indented list of choice options.", "PAR014")
 		return GDCChoiceInstruction.new()
 
 	_advance()
@@ -362,7 +365,8 @@ func _parse_choice() -> GDCChoiceInstruction:
 			_synchronize_line()
 			continue
 
-		var option_text := str(_advance().value)
+		var option_token: GDCToken = _advance()
+		var option_text := str(option_token.value)
 
 		if not _match(GDCToken.Type.COLON):
 			_error("Expected ':' after choice option.", "PAR014")
@@ -375,7 +379,7 @@ func _parse_choice() -> GDCChoiceInstruction:
 			continue
 
 		if not _match(GDCToken.Type.INDENT):
-			_error("Expected indented choice instructions.", "PAR014")
+			_error("Expected an indented choice option body.", "PAR014")
 			if _check(GDCToken.Type.NEWLINE):
 				_synchronize_line()
 			continue
@@ -385,7 +389,8 @@ func _parse_choice() -> GDCChoiceInstruction:
 		if option_identifiers.has(option_text):
 			_error(
 				"Choice option '%s' is duplicated." % option_text,
-				"PAR011"
+				"PAR011",
+				option_token
 			)
 		else:
 			option_identifiers[option_text] = true
