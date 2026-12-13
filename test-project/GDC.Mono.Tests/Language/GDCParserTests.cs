@@ -1,3 +1,4 @@
+using GDC.Mono.Bytecode;
 using Xunit;
 using GDC.Mono.Language;
 using GDC.Mono.Language.Syntax;
