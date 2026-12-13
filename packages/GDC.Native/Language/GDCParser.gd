@@ -272,7 +272,6 @@ func _parse_wait() -> GDCWaitInstruction:
 		_consume_line_end()
 		return null
 
-	var command_token: GDCToken = tokens[current - 1]
 	var duration := _consume_number("Expected a wait duration.")
 	var unit := _parse_wait_unit("wait", "PAR006")
 	var valid_duration := duration >= 0.0
