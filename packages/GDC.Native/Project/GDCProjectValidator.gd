@@ -80,7 +80,7 @@ func _visit_inheritance(
 			cycle.append(character_name)
 			_report(
 				"PRJ005",
-				"Character inheritance cycle: %s." % " -> ".join(cycle),
+				"Character inheritance cycle: %s." % " -> ".join(PackedStringArray(cycle)),
 				character_name
 			)
 			return
