@@ -28,6 +28,7 @@ public partial class BenchmarkRunner : Node
         [
             "runtime,workload,phase,iterations,mean_us,median_us,min_us,max_us,stddev_us,p95_us,p99_us,throughput_ops_sec,operations,checksum,managed_allocated_bytes_mean"
         ];
+        List<string> rawCsv = ["runtime,workload,phase,iteration,elapsed_us,operations,checksum,managed_allocated_bytes"];
 
         foreach ((string name, int eventCount) in Workloads)
         {
@@ -47,20 +48,20 @@ public partial class BenchmarkRunner : Node
             using (MemoryStream stream = new(bytecode, writable: false))
                 bytecodeFile = reader.Read(stream);
 
-            RecordPhase(csv, name, "compile", () =>
+            RecordPhase(csv, rawCsv, name, "compile", () =>
             {
                 GDCCompilationResult result = compiler.Compile(source);
                 return result.is_valid && result.bytecode?.Length == bytecode.Length;
             }, 1, bytecode.Length);
 
-            RecordPhase(csv, name, "bytecode_read", () =>
+            RecordPhase(csv, rawCsv, name, "bytecode_read", () =>
             {
                 using MemoryStream stream = new(bytecode, writable: false);
                 GDCBytecodeFile result = reader.Read(stream);
                 return result.dialogues.Count == 1;
             }, 1, bytecode.Length);
 
-            RecordPhase(csv, name, "runtime", () =>
+            RecordPhase(csv, rawCsv, name, "runtime", () =>
             {
                 GDCInterpreter interpreter = new();
                 AddChild(interpreter);
@@ -80,6 +81,11 @@ public partial class BenchmarkRunner : Node
         foreach (string line in csv)
             writer.WriteLine(line);
         GD.Print($"GDC.Mono benchmark results: {outputPath}");
+        string rawOutputPath = ProjectSettings.GlobalizePath("user://gdc_mono_benchmark_raw.csv");
+        using StreamWriter rawWriter = new(rawOutputPath, false, new UTF8Encoding(false));
+        foreach (string line in rawCsv)
+            rawWriter.WriteLine(line);
+        GD.Print($"GDC.Mono raw benchmark results: {rawOutputPath}");
     }
 
     private static string BuildSource(int eventCount)
@@ -95,6 +101,7 @@ public partial class BenchmarkRunner : Node
 
     private static void RecordPhase(
         List<string> csv,
+        List<string> rawCsv,
         string workload,
         string phase,
         Func<bool> operation,
@@ -128,6 +135,7 @@ public partial class BenchmarkRunner : Node
 
             samples.Add(elapsed);
             allocations.Add(allocated);
+            rawCsv.Add(string.Join(",", ["GDC.Mono", workload, phase, (index + 1).ToString(CultureInfo.InvariantCulture), elapsed.ToString("F3", CultureInfo.InvariantCulture), operations.ToString(CultureInfo.InvariantCulture), checksum.ToString(CultureInfo.InvariantCulture), allocated.ToString(CultureInfo.InvariantCulture)]));
         }
 
         samples.Sort();
