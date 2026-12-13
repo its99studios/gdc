@@ -7,7 +7,7 @@ const WORKLOADS := [
 	{"name": "medium", "events": 1000},
 	{"name": "large", "events": 10000}
 ]
-const CSV_HEADER := "runtime,workload,phase,iterations,mean_us,median_us,min_us,max_us,stddev_us,p95_us,p99_us,throughput_ops_sec,operations,checksum"
+const CSV_HEADER := "runtime,workload,phase,iterations,mean_us,median_us,min_us,max_us,stddev_us,p95_us,p99_us,throughput_ops_sec,operations,checksum,managed_allocated_bytes_mean"
 
 var _csv := PackedStringArray([CSV_HEADER])
 
@@ -116,6 +116,6 @@ func _record_phase(
 	var throughput := 1000000.0 * operations / mean if mean > 0.0 else 0.0
 	_csv.append("GDC.Native,%s,%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d" % [
 		workload, phase, MEASURED_ITERATIONS, mean, median, samples[0],
-		samples[samples.size() - 1], stddev, p95, p99, throughput, operations, checksum
+		samples[samples.size() - 1], stddev, p95, p99, throughput, operations, checksum, ""
 	])
 	print("%s / %s: median %.3f us, p95 %.3f us" % [workload, phase, median, p95])
