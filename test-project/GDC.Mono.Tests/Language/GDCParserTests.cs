@@ -62,7 +62,7 @@ public sealed class GDCParserTests
 	public void ParsesUnsuffixedWaitAsSecondsAndLowersItAsSeconds()
 	{
 		GDCParseResult result = new GDCParser().Parse(
-			"character Player\\ndialogue greeting:\\n\\twait 2.5\\n\\tend\\n");
+			"character Player\ndialogue greeting:\n\twait 2.5\n\tend\n");
 
 		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
 		GDCWaitSyntax wait = Assert.IsType<GDCWaitSyntax>(result.file!.dialogues[0].instructions[0]);
