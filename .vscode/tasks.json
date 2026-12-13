@@ -4,30 +4,64 @@
         {
             "label": "Build GDC Solution",
             "type": "process",
-            "command": "watchexec",
+            "command": "dotnet",
             "args": [
-                "--watch",
-                "packages",
-                "--exts",
-                "cs,csproj",
-                "--",
-                "dotnet",
                 "build",
                 "GDC.slnx"
             ],
             "options": {
                 "cwd": "${workspaceFolder}"
             },
-            "problemMatcher": [],
-            "isBackground": true,
-            "runOptions": {
-                "runOn": "folderOpen"
-            },
-            "presentation": {
-                "reveal": "always",
-                "panel": "dedicated",
-                "focus": false
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
             }
+        },
+        {
+            "label": "Import GDC.Native",
+            "type": "process",
+            "command": "godot-mono",
+            "args": [
+                "--headless",
+                "--editor",
+                "--path",
+                "packages/GDC.Native",
+                "--quit"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Test GDC.Native",
+            "type": "process",
+            "command": "godot-mono",
+            "args": [
+                "--headless",
+                "--path",
+                "packages/GDC.Native",
+                "--script",
+                "res://tests/run.gd"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Import GDC.Native",
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "Test GDC (Native + Mono)",
+            "type": "shell",
+            "command": "GODOT_BIN=\"$(command -v godot-mono || command -v godot)\" dotnet test GDC.slnx --settings .runsettings",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "dependsOn": "Test GDC.Native",
+            "dependsOrder": "sequence",
+            "problemMatcher": "$msCompile"
         }
     ]
 }
