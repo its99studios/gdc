@@ -37,7 +37,7 @@ func _run() -> void:
 
 		_record_phase(workload.name, "compile", func():
 			var result = compiler.compile(source)
-			return result.is_valid() and result.bytecode.size() == bytecode.size()
+			return result.is_valid() and result.bytecode == bytecode
 		, 1, bytecode.size())
 
 		_record_phase(workload.name, "bytecode_read", func():
