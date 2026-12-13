@@ -147,6 +147,34 @@ func _test_parser_diagnostic_parity() -> void:
 			"column": 15
 		},
 		{
+			"source": "character Player\ndialogue greeting:\n\tsay \"Hello\"\n",
+			"code": "PAR004",
+			"message": "Dialogue 'greeting' is missing its 'end' instruction.",
+			"line": 2,
+			"column": 1
+		},
+		{
+			"source": "character Player\ndialogue greeting:\n\twait 1\n\tautoadvance 1\n\tend\n",
+			"code": "PAR005",
+			"message": "'autoadvance' must follow a 'say' instruction and may only be specified once.",
+			"line": 4,
+			"column": 2
+		},
+		{
+			"source": "extends First, First\ncharacter Player\ndialogue greeting:\n\tend\n",
+			"code": "PAR016",
+			"message": "Parent character 'First' is listed more than once.",
+			"line": 1,
+			"column": 16
+		},
+		{
+			"source": "character Player\ndialogue greeting:\n\tsay \"Hello\" extra\n\tend\n",
+			"code": "PAR015",
+			"message": "Unexpected content after the instruction.",
+			"line": 3,
+			"column": 14
+		},
+		{
 			"source": "character Player\ndialogue greeting:\n\tchoice:\n\t\t\"Yes\":\n\t\t\tend\n\t\t\"Yes\":\n\t\t\tend\n\tend\n",
 			"code": "PAR011",
 			"message": "Choice option 'Yes' is duplicated.",

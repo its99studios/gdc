@@ -30,10 +30,11 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 		if not first_parent.is_empty():
 			parents.append(first_parent)
 		while _match(GDCToken.Type.COMMA):
+			var parent_token: GDCToken = _peek()
 			var parent := _consume_identifier("Expected a parent character name after ','.")
 			if not parent.is_empty():
 				if parent in parents:
-					_error("Parent character '%s' is listed more than once." % parent, "PAR016")
+					_error("Parent character '%s' is listed more than once." % parent, "PAR016", parent_token)
 				else:
 					parents.append(parent)
 		_consume_line_end()
@@ -289,7 +290,7 @@ func _parse_wait_unit(command: String, diagnostic_code: String) -> GDCWaitInstru
 # Parses an event instruction.
 func _parse_event() -> GDCEventInstruction:
 	if not _check(GDCToken.Type.IDENTIFIER):
-		_consume_identifier("Expected an event identifier.", "PAR013")
+		_consume_identifier("Expected an event name.")
 		_consume_line_end()
 		return null
 
@@ -448,8 +449,9 @@ func _consume_line_end() -> void:
 	if _match(GDCToken.Type.NEWLINE):
 		return
 
-	_error("Unexpected content after the instruction.", "PAR015")
-	_synchronize_line()
+	if not _is_at_end() and not _check(GDCToken.Type.DEDENT):
+		_error("Unexpected content after the instruction.", "PAR015")
+		_synchronize_line()
 
 
 # Consumes a token of a specific type.
