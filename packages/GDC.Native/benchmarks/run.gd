@@ -10,6 +10,7 @@ const WORKLOADS := [
 const CSV_HEADER := "runtime,workload,phase,iterations,mean_us,median_us,min_us,max_us,stddev_us,p95_us,p99_us,throughput_ops_sec,operations,checksum,managed_allocated_bytes_mean"
 
 var _csv := PackedStringArray([CSV_HEADER])
+var _raw_csv := PackedStringArray(["runtime,workload,phase,iteration,elapsed_us,operations,checksum"])
 
 
 func _initialize() -> void:
@@ -65,6 +66,15 @@ func _run() -> void:
 		return
 	file.store_string("\n".join(_csv) + "\n")
 	file.close()
+	var raw_output_path := "user://gdc_native_benchmark_raw.csv"
+	var raw_file := FileAccess.open(raw_output_path, FileAccess.WRITE)
+	if raw_file == null:
+		push_error("Could not open raw benchmark CSV output: %s" % raw_output_path)
+		quit(1)
+		return
+	raw_file.store_string("\\n".join(_raw_csv) + "\\n")
+	raw_file.close()
+	print("GDC.Native raw benchmark results: %s" % ProjectSettings.globalize_path(raw_output_path))
 	print("GDC.Native benchmark results: %s" % ProjectSettings.globalize_path(output_path))
 	quit(0)
 
@@ -100,6 +110,7 @@ func _record_phase(
 			quit(1)
 			return
 		samples.append(elapsed)
+		_raw_csv.append("GDC.Native,%s,%s,%d,%.3f,%d,%d" % [workload, phase, index + 1, elapsed, operations, checksum])
 
 	samples.sort()
 	var total := 0.0
