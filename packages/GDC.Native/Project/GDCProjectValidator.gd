@@ -74,7 +74,9 @@ func _visit_inheritance(
 			return
 		if states[character_name] == 1:
 			var cycle_start := path.find(character_name)
-			var cycle := path.slice(cycle_start)
+			var cycle: Array[String] = []
+			for index in range(cycle_start, path.size()):
+				cycle.append(path[index])
 			cycle.append(character_name)
 			_report(
 				"PRJ005",

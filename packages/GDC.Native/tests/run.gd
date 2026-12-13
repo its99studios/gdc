@@ -728,7 +728,8 @@ func _test_project_validation() -> void:
 			GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "same")
 		], ["Second"]),
 		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Second", [], ["First"]),
-		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Second", [], ["Missing"])
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Second", [], ["Missing"]),
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Third", [], ["Missing"])
 	])
 	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ001"), "Expected duplicate character names to be diagnosed.")
 	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ003"), "Expected duplicate dialogue identifiers to be diagnosed.")
