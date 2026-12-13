@@ -1,0 +1,121 @@
+extends SceneTree
+
+const WARMUP_ITERATIONS := 10
+const MEASURED_ITERATIONS := 30
+const WORKLOADS := [
+	{"name": "small", "events": 10},
+	{"name": "medium", "events": 1000},
+	{"name": "large", "events": 10000}
+]
+const CSV_HEADER := "runtime,workload,phase,iterations,mean_us,median_us,min_us,max_us,stddev_us,p95_us,p99_us,throughput_ops_sec,operations,checksum"
+
+var _csv := PackedStringArray([CSV_HEADER])
+
+
+func _initialize() -> void:
+	call_deferred("_run")
+
+
+func _run() -> void:
+	for workload in WORKLOADS:
+		var source := _build_source(workload.events)
+		var compiler := GDCCompiler.new()
+		var compilation = compiler.compile(source)
+		if not compilation.is_valid():
+			push_error("Benchmark fixture failed to compile: %s" % workload.name)
+			quit(1)
+			return
+
+		var bytecode: PackedByteArray = compilation.bytecode
+		var reader := GDCBytecodeReader.new()
+		var read_result = reader.read(bytecode)
+		if not read_result.is_valid():
+			push_error("Benchmark fixture failed to load: %s" % read_result.error)
+			quit(1)
+			return
+
+		_record_phase(workload.name, "compile", func():
+			var result = compiler.compile(source)
+			return result.is_valid() and result.bytecode.size() == bytecode.size()
+		, 1, bytecode.size())
+
+		_record_phase(workload.name, "bytecode_read", func():
+			var result = reader.read(bytecode)
+			return result.is_valid() and result.file.dialogues.size() == 1
+		, 1, bytecode.size())
+
+		_record_phase(workload.name, "runtime", func():
+			var interpreter := GDCInterpreter.new()
+			root.add_child(interpreter)
+			var event_count := [0]
+			var finished := [false]
+			interpreter.event_requested.connect(func(_identifier: String): event_count[0] += 1)
+			interpreter.dialogue_finished.connect(func(_identifier: String): finished[0] = true)
+			interpreter.start(read_result.file, "main")
+			var valid := finished[0] and event_count[0] == workload.events
+			interpreter.free()
+			return valid
+		, workload.events, workload.events)
+
+	var output_path := "user://gdc_native_benchmark.csv"
+	var file := FileAccess.open(output_path, FileAccess.WRITE)
+	if file == null:
+		push_error("Could not open benchmark CSV output: %s" % output_path)
+		quit(1)
+		return
+	file.store_string("\n".join(_csv) + "\n")
+	file.close()
+	print("GDC.Native benchmark results: %s" % ProjectSettings.globalize_path(output_path))
+	quit(0)
+
+
+func _build_source(event_count: int) -> String:
+	var lines := PackedStringArray(["character Benchmark", "dialogue main:"])
+	for index in range(event_count):
+		lines.append("\tevent event_%d" % index)
+	lines.append("\tend")
+	return "\n".join(lines) + "\n"
+
+
+func _record_phase(
+	workload: String,
+	phase: String,
+	operation: Callable,
+	operations: int,
+	checksum: int
+) -> void:
+	var samples := PackedFloat64Array()
+	for index in range(WARMUP_ITERATIONS):
+		if not operation.call():
+			push_error("Benchmark warm-up correctness check failed: %s / %s" % [workload, phase])
+			quit(1)
+			return
+
+	for index in range(MEASURED_ITERATIONS):
+		var start := Time.get_ticks_usec()
+		var valid: bool = operation.call()
+		var elapsed := float(Time.get_ticks_usec() - start)
+		if not valid:
+			push_error("Benchmark correctness check failed: %s / %s" % [workload, phase])
+			quit(1)
+			return
+		samples.append(elapsed)
+
+	samples.sort()
+	var total := 0.0
+	for sample in samples:
+		total += sample
+	var mean := total / samples.size()
+	var squared_differences := 0.0
+	for sample in samples:
+		squared_differences += pow(sample - mean, 2.0)
+	var stddev := sqrt(squared_differences / samples.size())
+	var median := (samples[14] + samples[15]) / 2.0
+	var p95 := samples[ceili((samples.size() - 1) * 0.95)]
+	var p99 := samples[ceili((samples.size() - 1) * 0.99)]
+	var throughput := 1000000.0 * operations / mean if mean > 0.0 else 0.0
+	_csv.append("GDC.Native,%s,%s,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%d,%d" % [
+		workload, phase, MEASURED_ITERATIONS, mean, median, samples[0],
+		samples[samples.size() - 1], stddev, p95, p99, throughput, operations, checksum
+	])
+	print("%s / %s: median %.3f us, p95 %.3f us" % [workload, phase, median, p95])
