@@ -51,7 +51,7 @@ func _lower_instructions(
 			_report(
 				"LWR002",
 				"Syntax node '%s' cannot be lowered to bytecode." % type_name,
-				GDCSourceLocation.new()
+				syntax.location
 			)
 
 	return instructions
@@ -74,7 +74,7 @@ func _lower_say(syntax: GDCSayInstruction) -> GDCBytecodeSayInstruction:
 				_report(
 					"LWR003",
 					"Automatic advance duration exceeds the range supported by GDCB float32 values.",
-					GDCSourceLocation.new()
+					syntax.location
 				)
 				instruction.has_auto_advance = false
 				return instruction
@@ -90,7 +90,7 @@ func _lower_say(syntax: GDCSayInstruction) -> GDCBytecodeSayInstruction:
 			_report(
 				"LWR003",
 				"Automatic advance unit is not supported.",
-				GDCSourceLocation.new()
+				syntax.location
 			)
 			instruction.has_auto_advance = false
 
@@ -105,7 +105,7 @@ func _lower_wait(syntax: GDCWaitInstruction) -> GDCBytecodeWaitInstruction:
 				_report(
 					"LWR004",
 					"Wait duration exceeds the range supported by GDCB float32 values.",
-					GDCSourceLocation.new()
+					syntax.location
 				)
 				return null
 			return GDCBytecodeWaitInstruction.new(
@@ -128,7 +128,7 @@ func _lower_wait(syntax: GDCWaitInstruction) -> GDCBytecodeWaitInstruction:
 			_report(
 				"LWR005",
 				"Wait unit is not supported.",
-				GDCSourceLocation.new()
+				syntax.location
 			)
 			return null
 

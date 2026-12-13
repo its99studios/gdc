@@ -227,6 +227,7 @@ func _parse_say() -> GDCSayInstruction:
 
 	var text := str(_advance().value)
 	var instruction := GDCSayInstruction.new(text)
+	instruction.location = GDCSourceLocation.new(command_token.line, command_token.column)
 
 	_consume_line_end()
 
@@ -249,12 +250,15 @@ func _parse_speaker() -> GDCInstruction:
 
 		var text := str(_advance().value)
 		var instruction := GDCSayInstruction.new(text, speaker)
+		instruction.location = GDCSourceLocation.new(command_token.line, command_token.column)
 		_consume_line_end()
 		return instruction
 
 	_consume_line_end()
 
-	return GDCSetSpeakerInstruction.new(speaker)
+	var instruction := GDCSetSpeakerInstruction.new(speaker)
+	instruction.location = GDCSourceLocation.new(command_token.line, command_token.column)
+	return instruction
 
 
 # Parses a wait instruction.
@@ -416,6 +420,16 @@ func _parse_choice() -> GDCChoiceInstruction:
 		)
 
 	return GDCChoiceInstruction.new(options)
+
+func _create_choice_option(
+	option_text: String,
+	instructions: Array[GDCInstruction],
+	option_token: GDCToken
+) -> GDCChoiceOption:
+	var option := GDCChoiceOption.new(option_text, instructions)
+	option.location = GDCSourceLocation.new(option_token.line, option_token.column)
+	return option
+
 
 # Parses a switch instruction.
 func _parse_switch() -> GDCSwitchInstruction:

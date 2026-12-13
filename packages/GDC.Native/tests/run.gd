@@ -330,9 +330,13 @@ func _test_bytecode_lowering_float32_overflow() -> void:
 			)
 		]
 	)
-	file.dialogues[0].instructions[0].has_auto_advance = true
-	file.dialogues[0].instructions[0].auto_advance_seconds = 1.0e100
-	file.dialogues[0].instructions[1].duration = 1.0e100
+	var overflow_say: GDCSayInstruction = file.dialogues[0].instructions[0]
+	overflow_say.location = GDCSourceLocation.new(7, 4)
+	overflow_say.has_auto_advance = true
+	overflow_say.auto_advance_seconds = 1.0e100
+	var overflow_wait: GDCWaitInstruction = file.dialogues[0].instructions[1]
+	overflow_wait.location = GDCSourceLocation.new(8, 4)
+	overflow_wait.duration = 1.0e100
 
 	var result := GDCBytecodeLowerer.new().lower(file)
 	_check(not result.is_valid(), "Expected float32 overflow to produce lowering diagnostics.")
@@ -340,6 +344,8 @@ func _test_bytecode_lowering_float32_overflow() -> void:
 	if result.diagnostics.size() == 2:
 		_check(result.diagnostics[0].code == "LWR003", "Expected LWR003 for auto-advance float32 overflow.")
 		_check(result.diagnostics[1].code == "LWR004", "Expected LWR004 for wait float32 overflow.")
+		_check(result.diagnostics[0].location.line == 7 and result.diagnostics[0].location.column == 4, "Expected auto-advance lowering diagnostics to retain the say instruction location.")
+		_check(result.diagnostics[1].location.line == 8 and result.diagnostics[1].location.column == 4, "Expected wait lowering diagnostics to retain the wait instruction location.")
 
 
 func _test_bytecode_lowering_end_inside_choice() -> void:
