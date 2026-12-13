@@ -144,7 +144,7 @@ func _test_parser_diagnostic_parity() -> void:
 			"code": "PAR018",
 			"message": "Supported autoadvance suffixes are 'f' for process frames and 'pf' for physics frames.",
 			"line": 3,
-			"column": 18
+			"column": 15
 		},
 		{
 			"source": "character Player\ndialogue greeting:\n\tchoice:\n\t\t\"Yes\":\n\t\t\tend\n\t\t\"Yes\":\n\t\t\tend\n\tend\n",

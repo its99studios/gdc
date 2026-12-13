@@ -124,8 +124,8 @@ func _parse_dialogue(declaration_token: GDCToken) -> GDCDialogue:
 
 	_skip_newlines()
 	while result.ended and _check_keyword("end"):
-		_error("A dialogue can only have one 'end' instruction.", "PAR009", _peek())
-		_advance()
+		var duplicate_end_token: GDCToken = _advance()
+		_error("A dialogue can only have one 'end' instruction.", "PAR009", duplicate_end_token)
 		_consume_line_end()
 		_skip_newlines()
 
@@ -274,14 +274,15 @@ func _parse_wait() -> GDCWaitInstruction:
 
 func _parse_wait_unit(command: String, diagnostic_code: String) -> GDCWaitInstruction.Unit:
 	if _check(GDCToken.Type.IDENTIFIER):
-		var suffix := str(_advance().value)
+		var suffix_token: GDCToken = _advance()
+		var suffix := str(suffix_token.value)
 		match suffix:
 			"f":
 				return GDCWaitInstruction.Unit.FRAMES
 			"pf":
 				return GDCWaitInstruction.Unit.PHYSICS_FRAMES
 			_:
-				_error("Supported %s suffixes are 'f' for process frames and 'pf' for physics frames." % command, diagnostic_code)
+				_error("Supported %s suffixes are 'f' for process frames and 'pf' for physics frames." % command, diagnostic_code, suffix_token)
 	return GDCWaitInstruction.Unit.SECONDS
 
 
