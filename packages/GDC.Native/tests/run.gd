@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_nested_choices_and_multiple_parents()
 	_test_end_inside_choice_option()
 	_test_parser_errors_and_recovery()
+	_test_malformed_choice_option_recovery()
 
 	if _failures > 0:
 		push_error("GDC.Native tests failed: %d failure(s)." % _failures)
@@ -257,6 +258,28 @@ dialogue greeting:
 	_check(unexpected_top_level.file.dialogues.size() == 1, "Expected recovery to parse the dialogue after unexpected top-level content.")
 	if not unexpected_top_level.file.dialogues.is_empty():
 		_check(unexpected_top_level.file.dialogues[0].identifier == "greeting", "Expected recovery to preserve the following dialogue.")
+
+
+
+func _test_malformed_choice_option_recovery() -> void:
+	var source := """character Player
+dialogue greeting:
+	choice:
+		invalid_option
+		"Continue":
+			say "Hello"
+	end
+"""
+	var result = _parse(source)
+	_check(not result.is_valid(), "Expected a malformed choice option to be diagnosed.")
+	if result.file.dialogues.is_empty() or result.file.dialogues[0].instructions.is_empty():
+		_check(false, "Expected the parser to retain the dialogue and choice after a malformed option.")
+		return
+	var choice: GDCChoiceInstruction = result.file.dialogues[0].instructions[0]
+	_check(choice.options.size() == 1, "Expected recovery to skip the malformed option and retain the following valid option.")
+	if choice.options.size() == 1:
+		_check(choice.options[0].text == "Continue", "Expected the recovered option to be Continue.")
+		_check(choice.options[0].instructions.size() == 1 and choice.options[0].instructions[0] is GDCSayInstruction, "Expected the recovered option's say instruction.")
 
 
 func _parse(source: String) -> GDCParseResult:
