@@ -42,9 +42,11 @@ func _run() -> void:
 			quit(1)
 			return
 
-		var expected_dialogues := workload.count + 1 if workload.kind == "switches" else 1
-		var expected_events := workload.count if workload.kind != "switches" else workload.count + 1
-		var operations := workload.count
+		var workload_count: int = int(workload.count)
+		var workload_kind: String = str(workload.kind)
+		var expected_dialogues: int = workload_count + 1 if workload_kind == "switches" else 1
+		var expected_events: int = workload_count if workload_kind != "switches" else workload_count + 1
+		var operations: int = workload_count
 		_record_phase(workload.name, "compile", func():
 			var result = compiler.compile(source)
 			return result.is_valid() and result.bytecode == bytecode
@@ -68,7 +70,7 @@ func _run() -> void:
 			)
 			interpreter.dialogue_finished.connect(func(_identifier: String): finished[0] = true)
 			interpreter.start(read_result.file, "main")
-			var valid := finished[0] and event_count[0] == expected_events
+			var valid: bool = bool(finished[0]) and int(event_count[0]) == expected_events
 			if workload.kind == "choices":
 				valid = valid and choice_count[0] == workload.count
 			interpreter.free()
