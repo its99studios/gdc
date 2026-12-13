@@ -449,7 +449,8 @@ func _consume_line_end() -> void:
 # Consumes a token of a specific type.
 func _consume(
 	type: GDCToken.Type,
-	message: String
+	message: String,
+	code: String = "PAR014"
 ) -> GDCToken:
 	if _check(type):
 		return _advance()
