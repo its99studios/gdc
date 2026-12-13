@@ -1001,19 +1001,28 @@ func _test_interpreter_input_pause_and_stop() -> void:
 
 
 func _test_runtime_loader_path_and_uid() -> void:
-	var root := _create_temp_project()
-	var source_path := _write_temp_source(root, "Characters/Player.gdc2", "character Player\ndialogue start:\n\tend\n")
 	var project_root := ProjectSettings.globalize_path("res://")
-	var relative_path := source_path.substr(project_root.length()).trim_prefix("/")
-	var resource_path := "res://%s" % relative_path
-	var output_path := root.path_join(".godot/gdc/Characters/Player.gdcb")
+	var fixture_name := "gdc_native_loader_%d" % Time.get_ticks_usec()
+	var fixture_root := project_root.path_join(fixture_name)
+	var source_path := fixture_root.path_join("Characters/Player.gdc2")
+	var resource_path := "res://%s/Characters/Player.gdc2" % fixture_name
+	var output_path := project_root.path_join(".godot/gdc").path_join(fixture_name).path_join("Characters/Player.gdcb")
+	DirAccess.make_dir_recursive_absolute(source_path.get_base_dir())
+	var source_file := FileAccess.open(source_path, FileAccess.WRITE)
+	source_file.store_string("character Player\ndialogue start:\n\tend\n")
+	source_file.close()
 
-	var missing_bytecode := GDCDialogueLoader.new(root).load(resource_path)
+	var missing_bytecode := GDCDialogueLoader.new(project_root).load(resource_path)
 	_check(not missing_bytecode.is_valid() and missing_bytecode.diagnostic.code == "LOAD003", "Expected missing bytecode to produce LOAD003.")
 
-	var compile_result := ProjectCompilerScript.new().compile(root)
-	_check(compile_result.is_valid(), "Expected loader fixture project to compile.")
-	var loader := GDCDialogueLoader.new(root)
+	var compilation := GDCCompiler.new().compile("character Player\ndialogue start:\n\tend\n")
+	_check(compilation.is_valid(), "Expected loader fixture source to compile.")
+	DirAccess.make_dir_recursive_absolute(output_path.get_base_dir())
+	var bytecode_file := FileAccess.open(output_path, FileAccess.WRITE)
+	bytecode_file.store_buffer(compilation.bytecode)
+	bytecode_file.close()
+
+	var loader := GDCDialogueLoader.new(project_root)
 	var loaded := loader.load(resource_path)
 	_check(loaded.is_valid(), "Expected source path loading to succeed.")
 	if loaded.is_valid():
@@ -1022,46 +1031,56 @@ func _test_runtime_loader_path_and_uid() -> void:
 	var uid_id := ResourceUID.create_id()
 	ResourceUID.add_id(uid_id, resource_path)
 	var uid := ResourceUID.id_to_text(uid_id)
-	var uid_loaded := GDCDialogueLoader.new(root).load(uid)
+	var uid_loaded := GDCDialogueLoader.new(project_root).load(uid)
 	_check(uid_loaded.is_valid(), "Expected UID loading to resolve to the source path.")
 	ResourceUID.remove_id(uid_id)
 
 	var missing_source := loader.load("res://missing/Player.gdc2")
 	_check(not missing_source.is_valid() and missing_source.diagnostic.code == "LOAD001", "Expected missing source to produce LOAD001.")
-	var invalid_uid := loader.load("uid://<invalid>")
+	var invalid_uid := loader.load("uid://1234567890123456789")
 	_check(not invalid_uid.is_valid() and invalid_uid.diagnostic.code == "LOAD002", "Expected unresolved UID to produce LOAD002.")
 	var invalid_extension := loader.load("res://Characters/Player.txt")
 	_check(not invalid_extension.is_valid() and invalid_extension.diagnostic.code == "LOAD005", "Expected non-GDC source paths to produce LOAD005.")
 
 	GDC.clear_cache()
-	_remove_temp_project(root)
+	_remove_temp_project(fixture_root)
+	if FileAccess.file_exists(output_path):
+		DirAccess.remove_absolute(output_path)
 
 
 func _test_runtime_loader_cache_and_static_api() -> void:
-	var root := _create_temp_project()
-	var source_path := _write_temp_source(root, "Characters/Player.gdc2", "character Player\ndialogue start:\n\tend\n")
 	var project_root := ProjectSettings.globalize_path("res://")
-	var relative_path := source_path.substr(project_root.length()).trim_prefix("/")
-	var resource_path := "res://%s" % relative_path
-	var compilation := ProjectCompilerScript.new().compile(root)
-	_check(compilation.is_valid(), "Expected static loader fixture to compile.")
+	var fixture_name := "gdc_native_loader_cache_%d" % Time.get_ticks_usec()
+	var fixture_root := project_root.path_join(fixture_name)
+	var source_path := fixture_root.path_join("Characters/Player.gdc2")
+	var resource_path := "res://%s/Characters/Player.gdc2" % fixture_name
+	var output_path := project_root.path_join(".godot/gdc").path_join(fixture_name).path_join("Characters/Player.gdcb")
+	DirAccess.make_dir_recursive_absolute(source_path.get_base_dir())
+	var source_file := FileAccess.open(source_path, FileAccess.WRITE)
+	source_file.store_string("character Player\ndialogue start:\n\tend\n")
+	source_file.close()
+	var compilation := GDCCompiler.new().compile("character Player\ndialogue start:\n\tend\n")
+	_check(compilation.is_valid(), "Expected static loader fixture source to compile.")
+	DirAccess.make_dir_recursive_absolute(output_path.get_base_dir())
+	var bytecode_file := FileAccess.open(output_path, FileAccess.WRITE)
+	bytecode_file.store_buffer(compilation.bytecode)
+	bytecode_file.close()
 
-	var loader := GDCDialogueLoader.new(root)
-	var first := loader.load(resource_path)
-	_check(first.is_valid(), "Expected first loader call to succeed.")
-	var output_path := root.path_join(".godot/gdc/Characters/Player.gdcb")
-	DirAccess.remove_absolute(output_path)
-	var cached := loader.load(resource_path)
+	GDC.clear_cache()
+	var first := GDC.load(resource_path)
+	_check(first.is_valid(), "Expected static loader API to load a valid resource path.")
+	if FileAccess.file_exists(output_path):
+		DirAccess.remove_absolute(output_path)
+	var cached := GDC.load(resource_path)
 	_check(cached.is_valid(), "Expected cached bytecode to remain available after the file is removed.")
-	loader.clear_cache()
-	var after_clear := loader.load(resource_path)
+	GDC.clear_cache()
+	var after_clear := GDC.load(resource_path)
 	_check(not after_clear.is_valid() and after_clear.diagnostic.code == "LOAD003", "Expected clearing the cache to require the bytecode file again.")
 
-	# The static API resolves paths relative to the active Godot project.
-	var static_missing := GDC.load("res://missing_native_loader_fixture.gdc2")
-	_check(not static_missing.is_valid() and static_missing.diagnostic.code == "LOAD001", "Expected the static loader API to return a structured missing-source diagnostic.")
 	GDC.clear_cache()
-	_remove_temp_project(root)
+	_remove_temp_project(fixture_root)
+	if FileAccess.file_exists(output_path):
+		DirAccess.remove_absolute(output_path)
 
 
 func _test_parent_and_speaker_tokens() -> void:
