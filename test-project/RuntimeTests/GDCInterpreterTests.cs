@@ -969,6 +969,76 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void BytecodeInterop_NativeAndMonoWritersProduceIdenticalPortableFiles()
+    {
+        string nativeFixturePath = ProjectSettings.GlobalizePath("res://.godot/gdc-native-to-mono.gdcb");
+        string monoFixturePath = ProjectSettings.GlobalizePath("res://.godot/gdc-mono-to-native.gdcb");
+        AssertThat(File.Exists(nativeFixturePath)).IsTrue();
+
+        byte[] nativeBytes = File.ReadAllBytes(nativeFixturePath);
+        using MemoryStream nativeStream = new(nativeBytes, writable: false);
+        GDCBytecodeFile nativeFile = new GDCBytecodeReader().Read(nativeStream);
+
+        AssertThat(nativeFile.characterName).IsEqual("Player");
+        AssertThat(nativeFile.parents).ContainsExactly("Base", "Shared");
+        GDCBytecodeDialogue nativeDialogue = AssertThat(nativeFile.dialogues).IsNotNull().Subject;
+        AssertThat(nativeDialogue.identifier).IsEqual("intro");
+        AssertThat(nativeDialogue.speakerOverride).IsEqual("Narrator");
+        GDCSayInstruction nativeSay = AssertThat(nativeDialogue.instructions[1]).IsTypeOf<GDCSayInstruction>();
+        AssertThat(nativeSay.text).IsEqual("Hello");
+        AssertThat(nativeSay.speaker_override).IsEqual("Morgan");
+        AssertThat(nativeSay.has_auto_advance).IsTrue();
+        AssertThat(nativeSay.auto_advance_unit).IsEqual(GDCWaitUnit.PhysicsFrames);
+        AssertThat(nativeSay.auto_advance_frames).IsEqual(5u);
+        AssertThat(nativeDialogue.instructions[2]).IsTypeOf<GDCWaitInstruction>();
+        AssertThat(((GDCWaitInstruction)nativeDialogue.instructions[2]).unit).IsEqual(GDCWaitUnit.Seconds);
+        AssertThat(((GDCWaitInstruction)nativeDialogue.instructions[3]).unit).IsEqual(GDCWaitUnit.Frames);
+        AssertThat(((GDCWaitInstruction)nativeDialogue.instructions[4]).unit).IsEqual(GDCWaitUnit.PhysicsFrames);
+        GDCChoiceInstruction nativeChoice = AssertThat(nativeDialogue.instructions[5]).IsTypeOf<GDCChoiceInstruction>();
+        AssertThat(nativeChoice.options[0].instructions[1]).IsTypeOf<GDCEndInstruction>();
+
+        GDCBytecodeDialogue dialogue = new(
+        [
+            new GDCSetSpeakerInstruction("Player"),
+            new GDCSayInstruction("Hello", "Morgan")
+            {
+                has_auto_advance = true,
+                auto_advance_unit = GDCWaitUnit.PhysicsFrames,
+                auto_advance_frames = 5
+            },
+            new GDCWaitInstruction(1.5f),
+            new GDCWaitInstruction(12u),
+            new GDCWaitInstruction(7u, GDCWaitUnit.PhysicsFrames),
+            new GDCChoiceInstruction(
+            [
+                new GDCChoiceOption("Proceed",
+                [
+                    new GDCSayInstruction("Nested line"),
+                    new GDCEndInstruction()
+                ]),
+                new GDCChoiceOption("Leave", [new GDCEventInstruction("LeaveEvent")])
+            ]),
+            new GDCEventInstruction("OpenDoor"),
+            new GDCSwitchInstruction("next"),
+            new GDCEndInstruction()
+        ], "intro", "Narrator");
+
+        using MemoryStream monoStream = new();
+        new GDCBytecodeWriter().Write(
+            monoStream,
+            "Player",
+            [dialogue],
+            GDCBytecodeVersion.CURRENT,
+            ["Base", "Shared"]);
+        byte[] monoBytes = monoStream.ToArray();
+
+        AssertThat(monoBytes).IsEqual(nativeBytes);
+        Directory.CreateDirectory(Path.GetDirectoryName(monoFixturePath)!);
+        File.WriteAllBytes(monoFixturePath, monoBytes);
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void ProjectCompilation_LoadingAndExecution_WorkEndToEnd()
     {
         string projectRoot = ProjectSettings.GlobalizePath("res://");

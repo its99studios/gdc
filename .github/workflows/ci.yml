@@ -46,3 +46,6 @@ jobs:
 
       - name: Verify GDC.Mono package
         run: dotnet pack packages/GDC.Mono/GDC.Mono.csproj --configuration Release --output ./artifacts
+
+      - name: Verify Native reads Mono bytecode
+        run: godot --headless --path packages/GDC.Native --script res://tests/run.gd

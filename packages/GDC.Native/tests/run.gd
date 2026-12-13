@@ -32,6 +32,7 @@ func _initialize() -> void:
 	_test_bytecode_instruction_round_trip()
 	_test_bytecode_instruction_reader_rejects_invalid_data()
 	_test_bytecode_file_round_trip()
+	_test_bytecode_cross_runtime_portability()
 	_test_bytecode_file_rejects_invalid_data()
 	_test_compiler_pipeline()
 	_test_compiler_diagnostics()
@@ -582,6 +583,73 @@ func _test_bytecode_file_round_trip() -> void:
 	_check(restored_choice.options[0].instructions[0] is GDCBytecodeEndInstruction, "Expected nested End to round-trip through the complete file.")
 	_check((restored_choice.options[0].instructions[1] as GDCBytecodeEventInstruction).identifier == "continue_selected", "Expected following nested instruction to round-trip.")
 	_check((restored.file.dialogues[1].instructions[1] as GDCBytecodeSwitchInstruction).dialogue_identifier == "next", "Expected Switch instruction to round-trip.")
+
+
+func _test_bytecode_cross_runtime_portability() -> void:
+	var instructions: Array[GDCBytecodeInstruction] = [
+		GDCBytecodeSetSpeakerInstruction.new("Player"),
+		GDCBytecodeSayInstruction.new("Hello", "Morgan"),
+		GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.SECONDS, 1.5),
+		GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.FRAMES, 0.0, 12),
+		GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES, 0.0, 7),
+		GDCBytecodeChoiceInstruction.new([
+			GDCBytecodeChoiceOption.new("Proceed", [
+				GDCBytecodeSayInstruction.new("Nested line"),
+				GDCBytecodeEndInstruction.new()
+			]),
+			GDCBytecodeChoiceOption.new("Leave", [
+				GDCBytecodeEventInstruction.new("LeaveEvent")
+			])
+		]),
+		GDCBytecodeEventInstruction.new("OpenDoor"),
+		GDCBytecodeSwitchInstruction.new("next"),
+		GDCBytecodeEndInstruction.new()
+	]
+	var say: GDCBytecodeSayInstruction = instructions[1]
+	say.has_auto_advance = true
+	say.auto_advance_unit = GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES
+	say.auto_advance_frames = 5
+	var file := GDCBytecodeFile.new(
+		GDCBytecodeVersion.CURRENT,
+		"Player",
+		[GDCBytecodeDialogue.new(instructions, "intro", "Narrator")],
+		["Base", "Shared"]
+	)
+	var written := GDCBytecodeWriter.new().write(file)
+	_check(written.is_valid(), "Expected Native to write the shared cross-runtime fixture.")
+	if not written.is_valid():
+		return
+
+	var fixture_directory := ProjectSettings.globalize_path("res://../../test-project/.godot")
+	DirAccess.make_dir_recursive_absolute(fixture_directory)
+	var native_fixture_path := fixture_directory.path_join("gdc-native-to-mono.gdcb")
+	var mono_fixture_path := fixture_directory.path_join("gdc-mono-to-native.gdcb")
+	var native_output := FileAccess.open(native_fixture_path, FileAccess.WRITE)
+	_check(native_output != null, "Expected to create the Native-to-Mono bytecode fixture.")
+	if native_output == null:
+		return
+	native_output.store_buffer(written.data)
+	native_output.close()
+
+	if not FileAccess.file_exists(mono_fixture_path):
+		return
+	var mono_bytes := FileAccess.get_file_as_bytes(mono_fixture_path)
+	_check(mono_bytes == written.data, "Expected Mono and Native writers to produce byte-identical GDCB files.")
+	var mono_read := GDCBytecodeReader.new().read(mono_bytes)
+	_check(mono_read.is_valid(), "Expected Native to read the bytecode file produced by Mono: %s" % mono_read.error)
+	if not mono_read.is_valid():
+		return
+	_check(mono_read.file.character_name == "Player", "Expected cross-runtime character metadata.")
+	_check(mono_read.file.parents == ["Base", "Shared"], "Expected cross-runtime parent metadata.")
+	_check(mono_read.file.dialogues[0].speaker_override == "Narrator", "Expected cross-runtime dialogue speaker override.")
+	var restored_say: GDCBytecodeSayInstruction = mono_read.file.dialogues[0].instructions[1]
+	_check(restored_say.text == "Hello" and restored_say.speaker_override == "Morgan", "Expected cross-runtime Say fields.")
+	_check(restored_say.has_auto_advance and restored_say.auto_advance_unit == GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES and restored_say.auto_advance_frames == 5, "Expected cross-runtime physics-frame auto-advance.")
+	_check(mono_read.file.dialogues[0].instructions[2].unit == GDCBytecodeWaitInstruction.Unit.SECONDS, "Expected cross-runtime seconds wait.")
+	_check(mono_read.file.dialogues[0].instructions[3].unit == GDCBytecodeWaitInstruction.Unit.FRAMES, "Expected cross-runtime process-frame wait.")
+	_check(mono_read.file.dialogues[0].instructions[4].unit == GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES, "Expected cross-runtime physics-frame wait.")
+	var restored_choice: GDCBytecodeChoiceInstruction = mono_read.file.dialogues[0].instructions[5]
+	_check(restored_choice.options[0].instructions[1] is GDCBytecodeEndInstruction, "Expected cross-runtime nested End.")
 
 
 func _test_bytecode_file_rejects_invalid_data() -> void:
