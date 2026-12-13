@@ -13,6 +13,7 @@ func _initialize() -> void:
 	_test_numbers()
 	_test_strings()
 	_test_comments_and_line_endings()
+	_test_lexer_diagnostics()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -80,6 +81,32 @@ func _test_comments_and_line_endings() -> void:
 	var identifiers := tokens.filter(func(token): return token.type == GDCToken.Type.IDENTIFIER)
 	_check(identifiers.size() == 2, "Expected comments to be ignored.")
 	_check(tokens.filter(func(token): return token.type == GDCToken.Type.NEWLINE).size() == 3, "Expected CRLF and comment lines to preserve line boundaries.")
+
+
+func _test_lexer_diagnostics() -> void:
+	var lexer = LexerScript.new()
+	lexer.tokenize("  say \"Hello\"")
+	_check(lexer.diagnostics.size() == 1, "Expected spaces used for indentation to produce one diagnostic.")
+	if lexer.diagnostics.size() == 1:
+		_check(lexer.diagnostics[0].code == "LEX001", "Expected the spaces-indentation diagnostic code.")
+		_check(lexer.diagnostics[0].line == 1 and lexer.diagnostics[0].column == 1, "Expected the spaces-indentation source location.")
+
+	lexer.tokenize("dialogue intro:\n\t\tsay \"A\"\n\tsay \"B\"")
+	_check(lexer.diagnostics.any(func(diagnostic): return diagnostic.code == "LEX002"), "Expected inconsistent indentation to produce LEX002.")
+
+	lexer.tokenize("say @")
+	_check(lexer.diagnostics.any(func(diagnostic): return diagnostic.code == "LEX003"), "Expected unexpected characters to produce LEX003.")
+
+	lexer.tokenize("say \"bad\\q\"")
+	_check(lexer.diagnostics.any(func(diagnostic): return diagnostic.code == "LEX004"), "Expected unknown string escapes to produce LEX004.")
+
+	lexer.tokenize("say \"unfinished")
+	_check(lexer.diagnostics.any(func(diagnostic): return diagnostic.code == "LEX005"), "Expected unterminated strings to produce LEX005.")
+	_check(not lexer.tokens.any(func(token): return token.type == GDCToken.Type.STRING), "Expected unterminated strings not to emit a string token.")
+
+	var invalid_source := _parse("character Player\ndialogue greeting:\n\tsay @\n\tend\n")
+	_check(not invalid_source.is_valid(), "Expected lexer diagnostics to invalidate the parse result.")
+	_check(invalid_source.lexer_diagnostics.any(func(diagnostic): return diagnostic.code == "LEX003"), "Expected parse results to preserve lexer diagnostics.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
@@ -486,7 +513,9 @@ dialogue greeting:
 
 
 func _parse(source: String) -> GDCParseResult:
-	return ParserScript.new().parse(LexerScript.new().tokenize(source))
+	var lexer = LexerScript.new()
+	var tokens = lexer.tokenize(source)
+	return ParserScript.new().parse(tokens, lexer.diagnostics)
 
 
 func _check(condition: bool, message: String) -> void:

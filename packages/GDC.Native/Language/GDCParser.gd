@@ -10,7 +10,7 @@ var errors: Array[String] = []
 var _dialogue_identifiers: Dictionary = {}
 
 
-func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
+func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnostic] = []) -> GDCParseResult:
 	tokens = p_tokens
 	current = 0
 
@@ -39,7 +39,7 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 
 	if not _match_keyword("character"):
 		_error("A GDC file must begin with a character declaration.")
-		return GDCParseResult.new(null, errors)
+		return GDCParseResult.new(null, errors, p_lexer_diagnostics)
 
 	character = _consume_identifier("Expected a character identifier.")
 	_consume_line_end()
@@ -76,7 +76,7 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 
 	var file := GDCFile.new(character, dialogues, parents)
 
-	return GDCParseResult.new(file, errors)
+	return GDCParseResult.new(file, errors, p_lexer_diagnostics)
 
 
 # Parses a complete dialogue declaration.

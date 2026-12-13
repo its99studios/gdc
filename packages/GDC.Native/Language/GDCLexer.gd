@@ -20,6 +20,7 @@ const KEYWORDS: Array[String] = [
 
 
 var tokens: Array[GDCToken] = []
+var diagnostics: Array[GDCLexerDiagnostic] = []
 
 var _indent_stack: Array[int] = [0]
 var _line: int = 1
@@ -30,6 +31,7 @@ var _current_line: String = ""
 
 func tokenize(source: String) -> Array[GDCToken]:
 	tokens.clear()
+	diagnostics.clear()
 
 	_indent_stack = [0]
 	_line = 1
@@ -65,10 +67,7 @@ func _process_line() -> void:
 
 	# Reject spaces used for indentation.
 	if _peek() == " ":
-		push_error(
-			"GDC Lexer: Spaces cannot be used for indentation at line %d."
-			% _line
-		)
+		_add_diagnostic("LEX001", "Spaces cannot be used for indentation; use tabs instead.", _column)
 
 		while _peek() == " ":
 			_advance()
@@ -126,10 +125,7 @@ func _process_indentation(indentation: int) -> void:
 			)
 
 		if indentation != _indent_stack.back():
-			push_error(
-				"GDC Lexer: Inconsistent indentation at line %d."
-				% _line
-			)
+			_add_diagnostic("LEX002", "Inconsistent indentation; indentation must match a previous indentation level.", 1)
 
 
 # Scans one token from the current line.
@@ -171,10 +167,7 @@ func _scan_token() -> void:
 				_scan_identifier(current, start_column)
 
 			else:
-				push_error(
-					"GDC Lexer: Unexpected character '%s' at line %d, column %d."
-					% [current, _line, start_column]
-				)
+				_add_diagnostic("LEX003", "Unexpected character '%s'." % current, start_column)
 
 				_add_token(
 					GDCToken.Type.UNKNOWN,
@@ -296,20 +289,14 @@ func _scan_string(
 					value += "'"
 
 				_:
-					push_error(
-						"GDC Lexer: Unknown escape sequence '\\%s' at line %d."
-						% [escaped, _line]
-					)
+					_add_diagnostic("LEX004", "Unknown escape sequence '\\%s'." % escaped, _column - 2)
 
 					value += escaped
 
 		else:
 			value += current
 
-	push_error(
-		"GDC Lexer: Unterminated string at line %d."
-		% _line
-	)
+	_add_diagnostic("LEX005", "Unterminated string literal.", start_column)
 
 
 # Closes all remaining indentation levels at EOF.
@@ -383,4 +370,11 @@ func _add_token(
 			token_line,
 			token_column
 		)
+	)
+
+
+
+func _add_diagnostic(code: String, message: String, diagnostic_column: int) -> void:
+	diagnostics.append(
+		GDCLexerDiagnostic.new(code, message, _line, maxi(1, diagnostic_column))
 	)
