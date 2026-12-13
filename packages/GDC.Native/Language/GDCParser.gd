@@ -19,6 +19,7 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 	diagnostics.clear()
 	_dialogue_identifiers.clear()
 
+	var file_token: GDCToken = _peek()
 	var character := ""
 	var dialogues: Array[GDCDialogue] = []
 	var parents: Array[String] = []
@@ -78,7 +79,12 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 			_error("Expected a dialogue declaration.", "PAR002")
 			_synchronize_top_level()
 
-	var file := GDCFile.new(character, dialogues, parents)
+	var file := GDCFile.new(
+		character,
+		dialogues,
+		parents,
+		GDCSourceLocation.new(file_token.line, file_token.column)
+	)
 
 	return GDCParseResult.new(file, errors, p_lexer_diagnostics, diagnostics)
 
@@ -135,7 +141,12 @@ func _parse_dialogue(declaration_token: GDCToken) -> GDCDialogue:
 		"Expected the end of the dialogue block."
 	)
 
-	return GDCDialogue.new(identifier, result.instructions, speaker_override)
+	return GDCDialogue.new(
+		identifier,
+		result.instructions,
+		speaker_override,
+		GDCSourceLocation.new(declaration_token.line, declaration_token.column)
+	)
 
 
 # Parses instructions until a DEDENT or, when allowed, 'end'.

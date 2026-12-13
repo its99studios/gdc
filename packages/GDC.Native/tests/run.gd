@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_lexer_diagnostics()
 	_test_parser_diagnostics()
 	_test_parser_diagnostic_parity()
+	_test_semantic_analysis()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -190,6 +191,34 @@ func _test_parser_diagnostic_parity() -> void:
 			var diagnostic: GDCParserDiagnostic = matches[0]
 			_check(diagnostic.message == item.message, "Expected Mono-compatible message for %s." % item.code)
 			_check(diagnostic.line == item.line and diagnostic.column == item.column, "Expected Mono-compatible source location for %s." % item.code)
+
+
+
+func _test_semantic_analysis() -> void:
+	var file_location := GDCSourceLocation.new(1, 1)
+	var first_dialogue := GDCDialogue.new("greeting", [], "", GDCSourceLocation.new(2, 1))
+	var duplicate_dialogue := GDCDialogue.new("greeting", [], "", GDCSourceLocation.new(5, 1))
+	var file := GDCFile.new(
+		"Player",
+		[first_dialogue, duplicate_dialogue],
+		["Base", "Base", "Player"],
+		file_location
+	)
+	var result := GDCSemanticAnalyzer.new().analyze(file)
+	_check(not result.is_valid(), "Expected duplicate dialogues and invalid inheritance to fail semantic analysis.")
+	_check(result.diagnostics.size() == 3, "Expected duplicate dialogue, duplicate parent, and self-inheritance diagnostics.")
+	var codes := result.diagnostics.map(func(diagnostic): return diagnostic.code)
+	_check(codes == ["SEM001", "SEM002", "SEM003"], "Expected Mono-compatible semantic diagnostic codes and ordering.")
+	if result.diagnostics.size() == 3:
+		_check(result.diagnostics[0].message == "Dialogue 'greeting' is declared more than once.", "Expected duplicate dialogue semantic message.")
+		_check(result.diagnostics[0].location.line == 5 and result.diagnostics[0].location.column == 1, "Expected duplicate dialogue source location.")
+		_check(result.diagnostics[1].message == "Character 'Player' extends 'Base' more than once.", "Expected duplicate parent semantic message.")
+		_check(result.diagnostics[2].message == "Character 'Player' cannot extend itself.", "Expected self-inheritance semantic message.")
+		_check(result.diagnostics[1].location.line == 1 and result.diagnostics[2].location.line == 1, "Expected inheritance diagnostics to point to the file declaration.")
+
+	var valid_file := GDCFile.new("Player", [GDCDialogue.new("greeting")], ["Base"])
+	var valid_result := GDCSemanticAnalyzer.new().analyze(valid_file)
+	_check(valid_result.is_valid(), "Expected a valid file to pass semantic analysis.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
