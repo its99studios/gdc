@@ -51,6 +51,29 @@ jobs:
         id: commit
         run: echo "short_sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
 
+      - name: Package GDC.Native
+        if: steps.release.outputs.skip != 'true'
+        run: |
+          mkdir -p dist
+          cd packages/GDC.Native
+          zip -qr "$GITHUB_WORKSPACE/dist/GDC.Native.zip" \
+            Bytecode Language Project Runtime Versioning addons
+
+      - name: Package GDC.Mono
+        if: steps.release.outputs.skip != 'true'
+        run: |
+          cd packages/GDC.Mono
+          zip -qr "$GITHUB_WORKSPACE/dist/GDC.Mono.zip" \
+            Bytecode Language Project Runtime Versioning Properties GDC.Mono.csproj
+
+      - name: Verify release packages
+        if: steps.release.outputs.skip != 'true'
+        run: |
+          test -s dist/GDC.Native.zip
+          test -s dist/GDC.Mono.zip
+          unzip -t dist/GDC.Native.zip
+          unzip -t dist/GDC.Mono.zip
+
       - name: Delete previous GDC Latest release
         if: steps.release.outputs.skip != 'true'
         env:
@@ -71,6 +94,9 @@ jobs:
             Development release for commit [`${{ steps.commit.outputs.short_sha }}`](https://github.com/${{ github.repository }}/commit/${{ github.sha }}).
 
             This is a **development release**, meaning it is **likely not tested** and **you should only download it for testing the plugin.**
+          files: |
+            dist/GDC.Native.zip
+            dist/GDC.Mono.zip
           prerelease: true
           make_latest: false
         env:
