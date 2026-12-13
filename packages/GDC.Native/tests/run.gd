@@ -407,6 +407,63 @@ dialogue greeting:
 
 
 
+func _test_file_and_dialogue_structure() -> void:
+	var dialogue_before_character := _parse("""dialogue greeting:
+	end
+""")
+	_check(not dialogue_before_character.is_valid(), "Expected a file without a leading character declaration to be rejected.")
+	_check(dialogue_before_character.file == null, "Expected an invalid file header to produce no GDCFile.")
+
+	var missing_character_name := _parse("""character
+dialogue greeting:
+	end
+""")
+	_check(not missing_character_name.is_valid(), "Expected a missing character identifier to be rejected.")
+	_check(missing_character_name.file == null, "Expected a missing character identifier to prevent file creation.")
+
+	var unexpected_character := _parse("""character Player
+character Another
+dialogue greeting:
+	end
+""")
+	_check(not unexpected_character.is_valid(), "Expected a second character declaration to be rejected.")
+	_check(unexpected_character.file.dialogues.size() == 1, "Expected recovery after a second character declaration to preserve later dialogues.")
+	if not unexpected_character.file.dialogues.is_empty():
+		_check(unexpected_character.file.dialogues[0].identifier == "greeting", "Expected the dialogue after a second character declaration to be retained.")
+
+	var missing_dialogue_colon := _parse("""character Player
+dialogue greeting
+	end
+""")
+	_check(not missing_dialogue_colon.is_valid(), "Expected a missing dialogue colon to be diagnosed.")
+	_check(missing_dialogue_colon.file.dialogues.size() == 1, "Expected a dialogue body with a missing colon to remain represented.")
+	if not missing_dialogue_colon.file.dialogues.is_empty():
+		_check(missing_dialogue_colon.file.dialogues[0].instructions.size() == 1 and missing_dialogue_colon.file.dialogues[0].instructions[0] is GDCEndInstruction, "Expected the body to remain parseable after a missing dialogue colon.")
+
+	var missing_dialogue_indent := _parse("""character Player
+dialogue broken:
+dialogue valid:
+	end
+""")
+	_check(not missing_dialogue_indent.is_valid(), "Expected a missing dialogue indentation level to be diagnosed.")
+	_check(missing_dialogue_indent.file.dialogues.size() == 1, "Expected recovery to skip the malformed dialogue and retain the following declaration.")
+	if not missing_dialogue_indent.file.dialogues.is_empty():
+		_check(missing_dialogue_indent.file.dialogues[0].identifier == "valid", "Expected the following valid dialogue to survive recovery.")
+
+	var duplicate_end := _parse("""character Player
+dialogue greeting:
+	end
+	end
+dialogue next:
+	end
+""")
+	_check(not duplicate_end.is_valid(), "Expected duplicate dialogue terminators to be diagnosed.")
+	_check(duplicate_end.file.dialogues.size() == 2, "Expected recovery after a duplicate terminator to preserve the next dialogue.")
+	if duplicate_end.file.dialogues.size() == 2:
+		_check(duplicate_end.file.dialogues[0].instructions.size() == 1, "Expected only the first end terminator in the syntax tree.")
+		_check(duplicate_end.file.dialogues[1].identifier == "next", "Expected the following dialogue declaration.")
+
+
 func _test_malformed_choice_option_recovery() -> void:
 	var source := """character Player
 dialogue greeting:

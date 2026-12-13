@@ -18,7 +18,6 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 	_dialogue_identifiers.clear()
 
 	var character := ""
-	var character_found := false
 	var dialogues: Array[GDCDialogue] = []
 	var parents: Array[String] = []
 
@@ -38,19 +37,24 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 		_consume_line_end()
 		_skip_newlines()
 
+	if not _match_keyword("character"):
+		_error("A GDC file must begin with a character declaration.")
+		return GDCParseResult.new(null, errors)
+
+	character = _consume_identifier("Expected a character identifier.")
+	_consume_line_end()
+	if character.is_empty():
+		return GDCParseResult.new(null, errors)
+
 	while not _is_at_end():
-		if _match_keyword("character"):
-			if character_found:
-				_error("A GDC file can only declare one character.")
-			else:
-				character_found = true
-				character = _consume_identifier(
-					"Expected a character identifier."
-				)
+		_skip_newlines()
+		if _is_at_end():
+			break
 
-			_consume_line_end()
+		if _match(GDCToken.Type.DEDENT):
+			continue
 
-		elif _check_keyword("dialogue"):
+		if _check_keyword("dialogue"):
 			var declaration_token := _advance()
 			var dialogue := _parse_dialogue()
 
@@ -64,17 +68,11 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 				else:
 					_dialogue_identifiers[dialogue.identifier] = true
 
-			if not dialogue.identifier.is_empty():
 				dialogues.append(dialogue)
 
 		else:
-			_error("Expected 'character' or 'dialogue'.")
+			_error("Expected a dialogue declaration.")
 			_synchronize_top_level()
-
-		_skip_newlines()
-
-	if not character_found:
-		_error("Missing character declaration.")
 
 	var file := GDCFile.new(character, dialogues, parents)
 
@@ -108,10 +106,11 @@ func _parse_dialogue() -> GDCDialogue:
 
 	_consume_line_end()
 
-	_consume(
-		GDCToken.Type.INDENT,
-		"Expected an indented dialogue block."
-	)
+	if not _match(GDCToken.Type.INDENT):
+		_error("Expected an indented dialogue block.")
+		if not _is_at_end() and not _check_keyword("dialogue") and not _check(GDCToken.Type.DEDENT):
+			_synchronize_line()
+		return GDCDialogue.new()
 
 	var result := _parse_instruction_block(true, false)
 
@@ -122,6 +121,11 @@ func _parse_dialogue() -> GDCDialogue:
 		)
 
 	_skip_newlines()
+	while result.ended and _check_keyword("end"):
+		_error("A dialogue can only have one 'end' instruction.")
+		_advance()
+		_consume_line_end()
+		_skip_newlines()
 
 	_consume(
 		GDCToken.Type.DEDENT,
@@ -554,7 +558,7 @@ func _synchronize_top_level() -> void:
 			_advance()
 			return
 
-		if _check_keyword("character") or _check_keyword("dialogue"):
+		if _check_keyword("dialogue"):
 			return
 
 		_advance()
