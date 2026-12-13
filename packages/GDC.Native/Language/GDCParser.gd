@@ -25,13 +25,16 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 	_skip_newlines()
 
 	if _match_keyword("extends"):
-		parents.append(_consume_identifier("Expected a parent character identifier."))
+		var first_parent := _consume_identifier("Expected at least one parent character identifier.")
+		if not first_parent.is_empty():
+			parents.append(first_parent)
 		while _match(GDCToken.Type.COMMA):
 			var parent := _consume_identifier("Expected a parent character identifier after ','.")
-			if parent in parents:
-				_error("Parent character '%s' is listed more than once." % parent)
-			else:
-				parents.append(parent)
+			if not parent.is_empty():
+				if parent in parents:
+					_error("Parent character '%s' is listed more than once." % parent)
+				else:
+					parents.append(parent)
 		_consume_line_end()
 		_skip_newlines()
 
@@ -221,17 +224,14 @@ func _parse_speaker() -> GDCInstruction:
 
 	var speaker := str(_advance().value)
 	if _match_keyword("say"):
-		var text := _consume_string(
-			"Expected dialogue text after 'say'."
-		)
+		if not _check(GDCToken.Type.STRING):
+			_consume_string("Expected dialogue text after 'say'.")
+			_consume_line_end()
+			return null
 
-		var instruction := GDCSayInstruction.new(
-			text,
-			speaker
-		)
-
+		var text := str(_advance().value)
+		var instruction := GDCSayInstruction.new(text, speaker)
 		_consume_line_end()
-
 		return instruction
 
 	_consume_line_end()
@@ -247,7 +247,7 @@ func _parse_wait() -> GDCWaitInstruction:
 		return null
 
 	var duration := _consume_number("Expected a duration after 'wait'.")
-	var unit := _parse_wait_unit()
+	var unit := _parse_wait_unit("wait")
 
 	if duration < 0.0:
 		_error("Wait duration cannot be negative.")
@@ -259,15 +259,16 @@ func _parse_wait() -> GDCWaitInstruction:
 	return GDCWaitInstruction.new(duration, unit)
 
 
-func _parse_wait_unit() -> GDCWaitInstruction.Unit:
+func _parse_wait_unit(command: String) -> GDCWaitInstruction.Unit:
 	if _check(GDCToken.Type.IDENTIFIER):
-		var suffix := str(_peek().value)
-		if suffix == "f":
-			_advance()
-			return GDCWaitInstruction.Unit.FRAMES
-		if suffix == "pf":
-			_advance()
-			return GDCWaitInstruction.Unit.PHYSICS_FRAMES
+		var suffix := str(_advance().value)
+		match suffix:
+			"f":
+				return GDCWaitInstruction.Unit.FRAMES
+			"pf":
+				return GDCWaitInstruction.Unit.PHYSICS_FRAMES
+			_:
+				_error("Supported %s suffixes are 'f' for process frames and 'pf' for physics frames." % command)
 	return GDCWaitInstruction.Unit.SECONDS
 
 
@@ -287,35 +288,34 @@ func _parse_event() -> GDCEventInstruction:
 func _parse_autoadvance(
 	instructions: Array[GDCInstruction]
 ) -> void:
-	var duration := _consume_number(
-		"Expected a duration after 'autoadvance'."
-	)
-	var unit := _parse_wait_unit()
+	if not _check(GDCToken.Type.NUMBER):
+		_consume_number("Expected an auto-advance duration.")
+		_consume_line_end()
+		return
 
-	if duration < 0.0:
+	var duration := _consume_number("Expected an auto-advance duration.")
+	var unit := _parse_wait_unit("autoadvance")
+	var valid_duration := duration >= 0.0
+	if not valid_duration:
 		_error("Autoadvance duration cannot be negative.")
 	if unit != GDCWaitInstruction.Unit.SECONDS and duration != floor(duration):
 		_error("Frame durations must be whole numbers.")
+		valid_duration = false
 
-	if instructions.is_empty():
-		_error("'autoadvance' must follow a 'say' instruction.")
-
-	else:
-		var previous = instructions.back()
-
-		if previous is GDCSayInstruction:
-			if previous.has_auto_advance:
-				_error(
-					"A say instruction cannot have multiple autoadvance declarations."
-				)
-			else:
-				previous.has_auto_advance = true
-				previous.auto_advance_seconds = duration
-				previous.auto_advance_unit = unit
+	if valid_duration:
+		if instructions.is_empty():
+			_error("'autoadvance' must follow a 'say' instruction.")
 		else:
-			_error(
-				"'autoadvance' must follow a 'say' instruction."
-			)
+			var previous = instructions.back()
+			if previous is GDCSayInstruction:
+				if previous.has_auto_advance:
+					_error("A say instruction cannot have multiple autoadvance declarations.")
+				else:
+					previous.has_auto_advance = true
+					previous.auto_advance_seconds = duration
+					previous.auto_advance_unit = unit
+			else:
+				_error("'autoadvance' must follow a 'say' instruction.")
 
 	_consume_line_end()
 
@@ -364,7 +364,8 @@ func _parse_choice() -> GDCChoiceInstruction:
 
 		if not _match(GDCToken.Type.INDENT):
 			_error("Expected indented choice instructions.")
-			_synchronize_line()
+			if _check(GDCToken.Type.NEWLINE):
+				_synchronize_line()
 			continue
 
 		var result := _parse_instruction_block(false, true)

@@ -262,6 +262,88 @@ dialogue valid:
 		_check(missing_identifier.file.dialogues[0].identifier == "valid", "Expected recovery to preserve the following valid dialogue.")
 
 
+func _test_parser_operand_and_suffix_recovery() -> void:
+	var malformed_parents := _parse("""extends First,
+character Player
+dialogue greeting:
+	end
+""")
+	_check(not malformed_parents.is_valid(), "Expected a missing extends parent to be diagnosed.")
+	_check(malformed_parents.file.parents == ["First"], "Expected missing parents not to create empty parent entries.")
+
+	var duplicate_parents := _parse("""extends First, First
+character Player
+dialogue greeting:
+	end
+""")
+	_check(not duplicate_parents.is_valid(), "Expected duplicate extends parents to be diagnosed.")
+	_check(duplicate_parents.file.parents == ["First"], "Expected duplicate parents not to be added twice.")
+
+	var missing_auto_advance := _parse("""character Player
+dialogue greeting:
+	say "Hello"
+	autoadvance
+	end
+""")
+	_check(not missing_auto_advance.is_valid(), "Expected a missing autoadvance duration to be diagnosed.")
+	if not missing_auto_advance.file.dialogues.is_empty():
+		var instructions = missing_auto_advance.file.dialogues[0].instructions
+		_check(instructions.size() == 2, "Expected missing autoadvance not to create an instruction.")
+		if instructions.size() == 2 and instructions[0] is GDCSayInstruction:
+			_check(not instructions[0].has_auto_advance, "Expected missing autoadvance not to mutate the preceding say.")
+
+	var unknown_wait_suffix := _parse("""character Player
+dialogue greeting:
+	wait 2frames
+	end
+""")
+	_check(not unknown_wait_suffix.is_valid(), "Expected unsupported wait suffixes to be diagnosed.")
+	if not unknown_wait_suffix.file.dialogues.is_empty():
+		var wait_instructions = unknown_wait_suffix.file.dialogues[0].instructions
+		_check(wait_instructions.size() == 2, "Expected an unsupported wait suffix not to discard the wait.")
+		if not wait_instructions.is_empty() and wait_instructions[0] is GDCWaitInstruction:
+			_check(wait_instructions[0].unit == GDCWaitInstruction.Unit.SECONDS, "Expected unsupported wait suffix fallback to seconds.")
+
+	var unknown_auto_suffix := _parse("""character Player
+dialogue greeting:
+	say "Hello"
+	autoadvance 2frames
+	end
+""")
+	_check(not unknown_auto_suffix.is_valid(), "Expected unsupported autoadvance suffixes to be diagnosed.")
+	if not unknown_auto_suffix.file.dialogues.is_empty():
+		var auto_instructions = unknown_auto_suffix.file.dialogues[0].instructions
+		if not auto_instructions.is_empty() and auto_instructions[0] is GDCSayInstruction:
+			_check(not auto_instructions[0].has_auto_advance, "Expected unsupported autoadvance suffix not to attach.")
+
+	var missing_prefixed_text := _parse("""character Player
+dialogue greeting:
+	speaker Narrator say
+	end
+""")
+	_check(not missing_prefixed_text.is_valid(), "Expected missing speaker-prefixed dialogue text to be diagnosed.")
+	if not missing_prefixed_text.file.dialogues.is_empty():
+		var prefixed_instructions = missing_prefixed_text.file.dialogues[0].instructions
+		_check(prefixed_instructions.size() == 1 and prefixed_instructions[0] is GDCEndInstruction, "Expected incomplete speaker-prefixed say to be omitted.")
+
+	var missing_choice_indent := _parse("""character Player
+dialogue greeting:
+	choice:
+		"Broken":
+		"Continue":
+			say "Hello"
+	end
+""")
+	_check(not missing_choice_indent.is_valid(), "Expected a choice option without an indented body to be diagnosed.")
+	if not missing_choice_indent.file.dialogues.is_empty():
+		var choice_instructions = missing_choice_indent.file.dialogues[0].instructions
+		if not choice_instructions.is_empty() and choice_instructions[0] is GDCChoiceInstruction:
+			var options = choice_instructions[0].options
+			_check(options.size() == 1 and options[0].text == "Continue", "Expected recovery to preserve the next correctly formed choice option.")
+			if options.size() == 1:
+				_check(options[0].instructions.size() == 1 and options[0].instructions[0] is GDCSayInstruction, "Expected the recovered choice option body.")
+
+
 func _test_end_inside_choice_option() -> void:
 	var source := """character Player
 dialogue greeting:
