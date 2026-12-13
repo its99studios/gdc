@@ -318,21 +318,27 @@ func _parse_choice() -> GDCChoiceInstruction:
 		if _match(GDCToken.Type.DEDENT):
 			break
 
-		var option_text := _consume_string(
-			"Expected a quoted choice option."
-		)
+		if not _check(GDCToken.Type.STRING):
+			_error("Expected a quoted choice option.")
+			_synchronize_line()
+			continue
 
-		_consume(
-			GDCToken.Type.COLON,
-			"Expected ':' after choice option."
-		)
+		var option_text := str(_advance().value)
 
-		_consume_line_end()
+		if not _match(GDCToken.Type.COLON):
+			_error("Expected ':' after choice option.")
+			_synchronize_line()
+			continue
 
-		_consume(
-			GDCToken.Type.INDENT,
-			"Expected indented choice instructions."
-		)
+		if not _match(GDCToken.Type.NEWLINE):
+			_error("Expected the end of the choice option declaration.")
+			_synchronize_line()
+			continue
+
+		if not _match(GDCToken.Type.INDENT):
+			_error("Expected indented choice instructions.")
+			_synchronize_line()
+			continue
 
 		var result := _parse_instruction_block(false, true)
 
