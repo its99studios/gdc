@@ -49,6 +49,7 @@ func _initialize() -> void:
 	_test_project_compile_load_and_interpret_end_to_end()
 	_test_interpreter_runtime_parity_edges()
 	_test_editor_plugin_script_is_available()
+	_test_semver_and_package_versions()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -1240,6 +1241,28 @@ func _test_interpreter_runtime_parity_edges() -> void:
 
 func _test_editor_plugin_script_is_available() -> void:
 	_check(EditorPluginScript != null, "Expected the GDC editor plugin script to preload.")
+
+
+
+func _test_semver_and_package_versions() -> void:
+	var parsed := SemVer.try_parse("2.0.0-rc.1+build.7")
+	_check(parsed.success, "Expected valid SemVer to parse.")
+	if parsed.success:
+		_check(str(parsed.value) == "2.0.0-rc.1+build.7", "Expected SemVer prerelease and build metadata to round-trip.")
+	_check(not SemVer.try_parse("01.0.0").success, "Expected leading zeroes in core SemVer numbers to be rejected.")
+	_check(not SemVer.try_parse("1.0.0-01").success, "Expected leading zeroes in numeric prerelease identifiers to be rejected.")
+	_check(not SemVer.try_parse("1.0.0+").success, "Expected empty build metadata to be rejected.")
+
+	var release := SemVer.new(2, 0, 0)
+	var release_candidate := SemVer.new(2, 0, 0, "rc.1")
+	_check(release_candidate.compare_to(release) < 0, "Expected prerelease versions to precede the final release.")
+	_check(SemVer.new(2, 0, 0, "1").compare_to(SemVer.new(2, 0, 0, "alpha")) < 0, "Expected numeric prerelease identifiers to precede nonnumeric identifiers.")
+	_check(SemVer.new(2, 0, 0, "alpha.2").compare_to(SemVer.new(2, 0, 0, "alpha.10")) < 0, "Expected numeric prerelease identifiers to compare numerically.")
+	_check(SemVer.new(2, 0, 0, "", "build.1").compare_to(SemVer.new(2, 0, 0)) == 0, "Expected build metadata not to affect SemVer precedence.")
+
+	var version := GDCVersion.new()
+	_check(str(version) == "2.0.0-dev", "Expected the Native package development version.")
+	_check(GDCLanguageVersion.current.equals(SemVer.new(2, 0, 0)), "Expected current language version to be independent from package version.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
