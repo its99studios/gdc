@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_test_strings()
 	_test_comments_and_line_endings()
 	_test_lexer_diagnostics()
+	_test_parser_diagnostics()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -107,6 +108,23 @@ func _test_lexer_diagnostics() -> void:
 	var invalid_source := _parse("character Player\ndialogue greeting:\n\tsay @\n\tend\n")
 	_check(not invalid_source.is_valid(), "Expected lexer diagnostics to invalidate the parse result.")
 	_check(invalid_source.lexer_diagnostics.any(func(diagnostic): return diagnostic.code == "LEX003"), "Expected parse results to preserve lexer diagnostics.")
+
+
+func _test_parser_diagnostics() -> void:
+	var result := _parse("""character Player
+dialogue greeting:
+	end
+dialogue greeting:
+	end
+""")
+	_check(not result.is_valid(), "Expected a duplicate dialogue to invalidate the parse result.")
+	_check(result.parser_diagnostics.size() == 1, "Expected one structured parser diagnostic.")
+	if result.parser_diagnostics.size() == 1:
+		var diagnostic: GDCParserDiagnostic = result.parser_diagnostics[0]
+		_check(diagnostic.code == "PAR003", "Expected the duplicate dialogue diagnostic code PAR003.")
+		_check(diagnostic.message == "Duplicate dialogue identifier 'greeting'.", "Expected the Mono-compatible duplicate dialogue message.")
+		_check(diagnostic.line == 4 and diagnostic.column == 1, "Expected the duplicate dialogue declaration's exact source location.")
+	_check(result.errors.size() == result.parser_diagnostics.size(), "Expected legacy error strings to remain available alongside structured diagnostics.")
 
 
 func _test_parent_and_speaker_tokens() -> void:

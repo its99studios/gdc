@@ -7,6 +7,7 @@ var tokens: Array[GDCToken] = []
 var current: int = 0
 
 var errors: Array[String] = []
+var diagnostics: Array[GDCParserDiagnostic] = []
 var _dialogue_identifiers: Dictionary = {}
 
 
@@ -15,6 +16,7 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 	current = 0
 
 	errors.clear()
+	diagnostics.clear()
 	_dialogue_identifiers.clear()
 
 	var character := ""
@@ -31,20 +33,20 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 			var parent := _consume_identifier("Expected a parent character identifier after ','.")
 			if not parent.is_empty():
 				if parent in parents:
-					_error("Parent character '%s' is listed more than once." % parent)
+					_error("Parent character '%s' is listed more than once." % parent, "PAR016")
 				else:
 					parents.append(parent)
 		_consume_line_end()
 		_skip_newlines()
 
 	if not _match_keyword("character"):
-		_error("A GDC file must begin with a character declaration.")
-		return GDCParseResult.new(null, errors, p_lexer_diagnostics)
+		_error("A GDC file must begin with a character declaration.", "PAR001")
+		return GDCParseResult.new(null, errors, p_lexer_diagnostics, diagnostics)
 
 	character = _consume_identifier("Expected a character identifier.")
 	_consume_line_end()
 	if character.is_empty():
-		return GDCParseResult.new(null, errors)
+		return GDCParseResult.new(null, errors, p_lexer_diagnostics, diagnostics)
 
 	while not _is_at_end():
 		_skip_newlines()
@@ -71,12 +73,12 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 				dialogues.append(dialogue)
 
 		else:
-			_error("Expected a dialogue declaration.")
+			_error("Expected a dialogue declaration.", "PAR002")
 			_synchronize_top_level()
 
 	var file := GDCFile.new(character, dialogues, parents)
 
-	return GDCParseResult.new(file, errors, p_lexer_diagnostics)
+	return GDCParseResult.new(file, errors, p_lexer_diagnostics, diagnostics)
 
 
 # Parses a complete dialogue declaration.
@@ -93,7 +95,7 @@ func _parse_dialogue() -> GDCDialogue:
 		if _check(GDCToken.Type.STRING):
 			var speaker_value := str(_advance().value)
 			if speaker_value.strip_edges().is_empty():
-				_error("A dialogue speaker override cannot be empty.")
+				_error("A dialogue speaker override cannot be empty.", "PAR017")
 			else:
 				speaker_override = speaker_value
 		else:
@@ -107,7 +109,7 @@ func _parse_dialogue() -> GDCDialogue:
 	_consume_line_end()
 
 	if not _match(GDCToken.Type.INDENT):
-		_error("Expected an indented dialogue block.")
+		_error("Expected an indented dialogue block.", "PAR014")
 		if not _is_at_end() and not _check_keyword("dialogue") and not _check(GDCToken.Type.DEDENT):
 			_synchronize_line()
 		return GDCDialogue.new()
@@ -122,7 +124,7 @@ func _parse_dialogue() -> GDCDialogue:
 
 	_skip_newlines()
 	while result.ended and _check_keyword("end"):
-		_error("A dialogue can only have one 'end' instruction.")
+		_error("A dialogue can only have one 'end' instruction.", "PAR009")
 		_advance()
 		_consume_line_end()
 		_skip_newlines()
@@ -195,7 +197,7 @@ func _parse_instruction_block(
 				instructions.append(switch_instruction)
 
 		else:
-			_error("Unexpected instruction.")
+			_error("Unexpected instruction.", "PAR010")
 			_synchronize_line()
 
 	return {
@@ -251,13 +253,13 @@ func _parse_wait() -> GDCWaitInstruction:
 		return null
 
 	var duration := _consume_number("Expected a duration after 'wait'.")
-	var unit := _parse_wait_unit("wait")
+	var unit := _parse_wait_unit("wait", "PAR006")
 	var valid_duration := duration >= 0.0
 
 	if not valid_duration:
-		_error("Wait duration cannot be negative.")
+		_error("Wait duration cannot be negative.", "PAR012")
 	if unit != GDCWaitInstruction.Unit.SECONDS and duration != floor(duration):
-		_error("Frame durations must be whole numbers.")
+		_error("Frame durations must be whole numbers.", "PAR007")
 		valid_duration = false
 
 	_consume_line_end()
@@ -268,7 +270,7 @@ func _parse_wait() -> GDCWaitInstruction:
 	return GDCWaitInstruction.new(duration, unit)
 
 
-func _parse_wait_unit(command: String) -> GDCWaitInstruction.Unit:
+func _parse_wait_unit(command: String, diagnostic_code: String) -> GDCWaitInstruction.Unit:
 	if _check(GDCToken.Type.IDENTIFIER):
 		var suffix := str(_advance().value)
 		match suffix:
@@ -277,7 +279,7 @@ func _parse_wait_unit(command: String) -> GDCWaitInstruction.Unit:
 			"pf":
 				return GDCWaitInstruction.Unit.PHYSICS_FRAMES
 			_:
-				_error("Supported %s suffixes are 'f' for process frames and 'pf' for physics frames." % command)
+				_error("Supported %s suffixes are 'f' for process frames and 'pf' for physics frames." % command, diagnostic_code)
 	return GDCWaitInstruction.Unit.SECONDS
 
 
@@ -304,22 +306,22 @@ func _parse_autoadvance(
 
 	var duration := _consume_number("Expected an auto-advance duration.")
 	var errors_before_unit := errors.size()
-	var unit := _parse_wait_unit("autoadvance")
+	var unit := _parse_wait_unit("autoadvance", "PAR018")
 	var valid_duration := duration >= 0.0 and errors.size() == errors_before_unit
 	if not valid_duration and duration < 0.0:
-		_error("Autoadvance duration cannot be negative.")
+		_error("Autoadvance duration cannot be negative.", "PAR012")
 	if unit != GDCWaitInstruction.Unit.SECONDS and duration != floor(duration):
-		_error("Frame durations must be whole numbers.")
+		_error("Frame durations must be whole numbers.", "PAR019")
 		valid_duration = false
 
 	if valid_duration:
 		if instructions.is_empty():
-			_error("'autoadvance' must follow a 'say' instruction.")
+			_error("'autoadvance' must follow a 'say' instruction.", "PAR005")
 		else:
 			var previous = instructions.back()
 			if previous is GDCSayInstruction:
 				if previous.has_auto_advance:
-					_error("A say instruction cannot have multiple autoadvance declarations.")
+					_error("A say instruction cannot have multiple autoadvance declarations.", "PAR005")
 				else:
 					previous.has_auto_advance = true
 					previous.auto_advance_seconds = duration
@@ -409,7 +411,7 @@ func _parse_switch() -> GDCSwitchInstruction:
 	return GDCSwitchInstruction.new(identifier)
 
 # Consumes an identifier.
-func _consume_identifier(message: String) -> String:
+func _consume_identifier(message: String, code: String = "PAR013") -> String:
 	if _check(GDCToken.Type.IDENTIFIER):
 		return str(_advance().value)
 
@@ -418,7 +420,7 @@ func _consume_identifier(message: String) -> String:
 
 
 # Consumes a string.
-func _consume_string(message: String) -> String:
+func _consume_string(message: String, code: String = "PAR014") -> String:
 	if _check(GDCToken.Type.STRING):
 		return str(_advance().value)
 
@@ -427,7 +429,7 @@ func _consume_string(message: String) -> String:
 
 
 # Consumes a number.
-func _consume_number(message: String) -> float:
+func _consume_number(message: String, code: String = "PAR014") -> float:
 	if _check(GDCToken.Type.NUMBER):
 		return float(_advance().value)
 
@@ -440,7 +442,7 @@ func _consume_line_end() -> void:
 	if _match(GDCToken.Type.NEWLINE):
 		return
 
-	_error("Expected the end of the instruction.")
+	_error("Unexpected content after the instruction.", "PAR015")
 	_synchronize_line()
 
 
@@ -519,27 +521,30 @@ func _is_at_end() -> bool:
 
 
 # Reports an error with its source location.
-func _error(message: String) -> void:
+func _error(message: String, code: String = "PAR014", token: GDCToken = null) -> void:
+	var source_token: GDCToken = token
+	if source_token == null and not tokens.is_empty():
+		source_token = _peek()
 	var line := 1
 	var column := 1
+	if source_token != null:
+		line = source_token.line
+		column = source_token.column
+	_add_diagnostic(code, message, line, column)
 
-	if not _is_at_end():
-		line = _peek().line
-		column = _peek().column
-
-	errors.append(
-		"Line %d, column %d: %s"
-		% [line, column, message]
-	)
 
 func _report_error_at(
 	token: GDCToken,
-	message: String
+	message: String,
+	code: String = "PAR003"
 ) -> void:
-	errors.append(
-		"Line %d, column %d: %s"
-		% [token.line, token.column, message]
-	)
+	_add_diagnostic(code, message, token.line, token.column)
+
+
+func _add_diagnostic(code: String, message: String, line: int, column: int) -> void:
+	diagnostics.append(GDCParserDiagnostic.new(code, message, line, column))
+	errors.append("Line %d, column %d: %s" % [line, column, message])
+
 
 # Skips the remainder of the current line.
 func _synchronize_line() -> void:
