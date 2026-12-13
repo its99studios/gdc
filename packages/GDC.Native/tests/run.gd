@@ -15,7 +15,7 @@ func _initialize() -> void:
 	_test_comments_and_line_endings()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
-	_test_indentation()	
+	_test_indentation()
 	_test_parser_v2_features()
 
 	if _failures > 0:
@@ -87,9 +87,11 @@ func _test_frame_suffix_tokens() -> void:
 
 
 func _test_indentation() -> void:
-	var tokens := LexerScript.new().tokenize("dialogue intro:\n\tsay \"Hello\"\n")
-	_check(tokens.any(func(token): return token.type == GDCToken.Type.INDENT), "Expected an INDENT token.")
-	_check(tokens.any(func(token): return token.type == GDCToken.Type.DEDENT), "Expected a DEDENT token.")
+	var tokens := LexerScript.new().tokenize("dialogue intro:\n\tsay \"Hello\"\n\t\twait 1\n\tend\n")
+	var indentation := tokens.filter(func(token): return token.type == GDCToken.Type.INDENT)
+	var dedentation := tokens.filter(func(token): return token.type == GDCToken.Type.DEDENT)
+	_check(indentation.size() == 2, "Expected nested indentation levels.")
+	_check(dedentation.size() == 2, "Expected both indentation levels to close.")
 
 
 func _test_parser_v2_features() -> void:
