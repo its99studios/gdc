@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Remove="GDC.Mono.Tests/**/*.cs" />
+    <Compile Remove=".godot/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>
