@@ -140,11 +140,11 @@ func _parse_instruction_block(
 			_advance()
 			_consume_line_end()
 
+			instructions.append(GDCEndInstruction.new())
+
 			if stop_at_end:
 				ended = true
 				break
-
-			instructions.append(GDCEndInstruction.new())
 			continue
 
 		if _match_keyword("say"):

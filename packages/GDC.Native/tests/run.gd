@@ -123,8 +123,8 @@ dialogue greeting as Narrator:
 
 	var dialogue: GDCDialogue = result.file.dialogues[0]
 	_check(dialogue.speaker_override == "Narrator", "Expected the dialogue speaker override.")
-	_check(dialogue.instructions.size() == 2, "Expected say and wait instructions.")
-	if dialogue.instructions.size() != 2:
+	_check(dialogue.instructions.size() == 3, "Expected say, wait, and end instructions.")
+	if dialogue.instructions.size() != 3:
 		return
 
 	var say: GDCSayInstruction = dialogue.instructions[0]
@@ -135,6 +135,7 @@ dialogue greeting as Narrator:
 	var wait: GDCWaitInstruction = dialogue.instructions[1]
 	_check(wait.duration == 30.0, "Expected the wait duration to be 30.")
 	_check(wait.unit == GDCWaitInstruction.Unit.PHYSICS_FRAMES, "Expected wait to use physics frames.")
+	_check(dialogue.instructions[2] is GDCEndInstruction, "Expected the dialogue terminator to remain in the syntax tree.")
 
 
 
@@ -154,8 +155,8 @@ dialogue greeting:
 		return
 
 	var dialogue: GDCDialogue = result.file.dialogues[0]
-	_check(dialogue.instructions.size() == 3, "Expected say, speaker, and wait instructions.")
-	if dialogue.instructions.size() != 3:
+	_check(dialogue.instructions.size() == 4, "Expected say, speaker, wait, and end instructions.")
+	if dialogue.instructions.size() != 4:
 		return
 
 	var say: GDCSayInstruction = dialogue.instructions[0]
@@ -166,6 +167,7 @@ dialogue greeting:
 	_check(dialogue.instructions[1] is GDCSetSpeakerInstruction, "Expected the speaker instruction.")
 	var wait: GDCWaitInstruction = dialogue.instructions[2]
 	_check(wait.duration == 3.0 and wait.unit == GDCWaitInstruction.Unit.FRAMES, "Expected the process-frame wait.")
+	_check(dialogue.instructions[3] is GDCEndInstruction, "Expected the dialogue terminator to remain in the syntax tree.")
 
 
 func _test_autoadvance_units() -> void:
