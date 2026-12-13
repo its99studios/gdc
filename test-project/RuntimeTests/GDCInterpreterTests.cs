@@ -949,10 +949,11 @@ public sealed class GDCInterpreterTests
             "intro");
 
         interpreter.SelectChoice(4);
+        const string expectedError = "Choice index '4' is outside the available range.";
         string? error = interpreter.StopWithError();
 
-        AssertThat(error).IsEqual("Choice index '4' is outside the available range.");
-        AssertThat(interpreter.lastError).IsEqual(error);
+        AssertThat(error).IsEqual(expectedError);
+        AssertThat(interpreter.lastError).IsEqual(expectedError);
         AssertThat(finishedIdentifier).IsEqual("intro");
 
         interpreter.Free();
