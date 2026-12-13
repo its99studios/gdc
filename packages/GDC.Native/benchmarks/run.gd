@@ -105,7 +105,7 @@ func _build_source(kind: String, count: int) -> String:
 				choice_lines.append("\t\t\"Continue\":")
 				choice_lines.append("\t\t\tevent selected_%d" % index)
 			choice_lines.append("\tend")
-			return "\n".join(lines) + "\n"
+			return "\n".join(choice_lines) + "\n"
 		"switches":
 			var switch_lines := PackedStringArray(["character Benchmark"])
 			for index in range(count + 1):
@@ -116,13 +116,13 @@ func _build_source(kind: String, count: int) -> String:
 					switch_lines.append("\tswitch switch_%d" % (index + 1))
 				else:
 					switch_lines.append("\tend")
-			return "\n".join(lines) + "\n"
+			return "\n".join(switch_lines) + "\n"
 		_:
-			var choice_lines := PackedStringArray(["character Benchmark", "dialogue main:"])
+			var event_lines := PackedStringArray(["character Benchmark", "dialogue main:"])
 			for index in range(count):
 				event_lines.append("\tevent event_%d" % index)
 			event_lines.append("\tend")
-			return "\n".join(lines) + "\n"
+			return "\n".join(event_lines) + "\n"
 
 
 func _record_phase(
