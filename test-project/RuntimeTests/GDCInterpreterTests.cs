@@ -981,21 +981,21 @@ public sealed class GDCInterpreterTests
 
         AssertThat(nativeFile.characterName).IsEqual("Player");
         AssertThat(nativeFile.parents).ContainsExactly("Base", "Shared");
-        GDCBytecodeDialogue nativeDialogue = AssertThat(nativeFile.dialogues).IsNotNull().Subject;
+        GDCBytecodeDialogue nativeDialogue = nativeFile.dialogues[0];
         AssertThat(nativeDialogue.identifier).IsEqual("intro");
         AssertThat(nativeDialogue.speakerOverride).IsEqual("Narrator");
-        GDCSayInstruction nativeSay = AssertThat(nativeDialogue.instructions[1]).IsTypeOf<GDCSayInstruction>();
+        GDCSayInstruction nativeSay = (GDCSayInstruction)nativeDialogue.instructions[1];
         AssertThat(nativeSay.text).IsEqual("Hello");
         AssertThat(nativeSay.speaker_override).IsEqual("Morgan");
         AssertThat(nativeSay.has_auto_advance).IsTrue();
         AssertThat(nativeSay.auto_advance_unit).IsEqual(GDCWaitUnit.PhysicsFrames);
         AssertThat(nativeSay.auto_advance_frames).IsEqual(5u);
-        AssertThat(nativeDialogue.instructions[2]).IsTypeOf<GDCWaitInstruction>();
+        AssertThat(nativeDialogue.instructions[2] is GDCWaitInstruction).IsTrue();
         AssertThat(((GDCWaitInstruction)nativeDialogue.instructions[2]).unit).IsEqual(GDCWaitUnit.Seconds);
         AssertThat(((GDCWaitInstruction)nativeDialogue.instructions[3]).unit).IsEqual(GDCWaitUnit.Frames);
         AssertThat(((GDCWaitInstruction)nativeDialogue.instructions[4]).unit).IsEqual(GDCWaitUnit.PhysicsFrames);
-        GDCChoiceInstruction nativeChoice = AssertThat(nativeDialogue.instructions[5]).IsTypeOf<GDCChoiceInstruction>();
-        AssertThat(nativeChoice.options[0].instructions[1]).IsTypeOf<GDCEndInstruction>();
+        GDCChoiceInstruction nativeChoice = (GDCChoiceInstruction)nativeDialogue.instructions[5];
+        AssertThat(nativeChoice.options[0].instructions[1] is GDCEndInstruction).IsTrue();
 
         GDCBytecodeDialogue dialogue = new(
         [
