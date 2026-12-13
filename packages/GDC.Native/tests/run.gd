@@ -32,6 +32,8 @@ func _initialize() -> void:
 	_test_bytecode_file_rejects_invalid_data()
 	_test_compiler_pipeline()
 	_test_compiler_diagnostics()
+	_test_project_dialogue_resolution()
+	_test_project_validation()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -654,6 +656,84 @@ func _compilation_messages(result: GDCCompilationResult) -> String:
 	for diagnostic in result.diagnostics:
 		messages.append("%s: %s" % [diagnostic.code, diagnostic.message])
 	return "\n".join(messages)
+
+
+
+func _test_project_dialogue_resolution() -> void:
+	var parent := GDCBytecodeFile.new(
+		GDCBytecodeVersion.CURRENT,
+		"Parent",
+		[
+			GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "inherited"),
+			GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "own")
+		]
+	)
+	var child := GDCBytecodeFile.new(
+		GDCBytecodeVersion.CURRENT,
+		"Child",
+		[
+			GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "own", "ChildSpeaker")
+		],
+		["Parent"]
+	)
+	var resolver := GDCProjectDialogueResolver.new([child, parent])
+	var inherited := resolver.resolve("Child", "inherited")
+	_check(inherited != null, "Expected inherited dialogue resolution.")
+	if inherited != null:
+		_check(inherited.requested_character_name == "Child", "Expected requested character to be retained.")
+		_check(inherited.source_character_name == "Parent", "Expected inherited source character.")
+		_check(inherited.speaker_name == "Child", "Expected inherited dialogue to use requested character as default speaker.")
+	var own := resolver.resolve("Child", "own")
+	_check(own != null and own.source_character_name == "Child", "Expected the child's own dialogue to take precedence.")
+	if own != null:
+		_check(own.speaker_name == "ChildSpeaker", "Expected dialogue speaker override to take precedence.")
+	_check(resolver.resolve("Missing", "own") == null, "Expected unknown characters not to resolve.")
+	_check(resolver.resolve("Child", "missing") == null, "Expected missing dialogues not to resolve.")
+
+
+func _test_project_validation() -> void:
+	var base := GDCBytecodeFile.new(
+		GDCBytecodeVersion.CURRENT,
+		"Base",
+		[
+			GDCBytecodeDialogue.new([
+				GDCBytecodeSwitchInstruction.new("inherited"),
+				GDCBytecodeEndInstruction.new()
+			], "start"),
+			GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "inherited")
+		]
+	)
+	var child := GDCBytecodeFile.new(
+		GDCBytecodeVersion.CURRENT,
+		"Child",
+		[
+			GDCBytecodeDialogue.new([
+				GDCBytecodeChoiceInstruction.new([
+					GDCBytecodeChoiceOption.new("Go", [
+						GDCBytecodeSwitchInstruction.new("missing")
+					])
+				]),
+				GDCBytecodeEndInstruction.new()
+			], "start")
+		],
+		["Base"]
+	)
+	var valid := GDCProjectValidator.new().validate([base, child])
+	_check(not valid.is_valid(), "Expected an unresolved nested switch to fail project validation.")
+	_check(valid.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ006"), "Expected PRJ006 for unresolved nested switch targets.")
+
+	var duplicate_and_cycles := GDCProjectValidator.new().validate([
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "First", [
+			GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "same"),
+			GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "same")
+		], ["Second"]),
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Second", [], ["First"]),
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Second", [], ["Missing"])
+	])
+	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ001"), "Expected duplicate character names to be diagnosed.")
+	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ003"), "Expected duplicate dialogue identifiers to be diagnosed.")
+	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ004"), "Expected missing parent characters to be diagnosed.")
+	_check(duplicate_and_cycles.diagnostics.any(func(diagnostic): return diagnostic.code == "PRJ005"), "Expected inheritance cycles to be diagnosed.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
