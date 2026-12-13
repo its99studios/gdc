@@ -435,7 +435,7 @@ func _test_bytecode_string_table() -> void:
 	_check(decoded.success, "Expected serialized string table to deserialize.")
 	if decoded.success:
 		var restored: GDCBytecodeStringTable = decoded.string_table
-		_check(restored.count == 3, "Expected all unique typed strings to be restored.")
+		_check(restored.count == 4, "Expected all unique typed strings to be restored.")
 		_check(restored.get_string(0) == "Hello", "Expected UTF-8 string content to survive round-trip.")
 		_check(restored.get_string(1) == "Player", "Expected character name to survive round-trip.")
 		_check(restored.get_string(3) == "é", "Expected multibyte UTF-8 content to survive round-trip.")

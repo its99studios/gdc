@@ -13,7 +13,7 @@ public class LEB128Tests
 	[InlineData(300UL)]
 	[InlineData(16_383UL)]
 	[InlineData(16_384UL)]
-	[InlineData(long.MaxValue)]
+	[InlineData(9_223_372_036_854_775_807UL)]
 	public void WriteUnsigned_ThenReadUnsigned_ReturnsOriginalValue(ulong value)
 	{
 		using MemoryStream stream = new();
@@ -75,6 +75,15 @@ public class LEB128Tests
 	}
 
 	[Fact]
+	public void ReadUnsigned_WhenNineByteValueContinues_ThrowsInvalidDataException()
+	{
+		using MemoryStream stream = new(Enumerable.Repeat((byte)0xFF, 9).ToArray());
+		using BinaryReader reader = new(stream);
+
+		Assert.Throws<InvalidDataException>(() => LEB128.ReadUnsigned(reader));
+	}
+
+	[Fact]
 	public void WriteUnsigned_WhenValueExceedsSigned64_ThrowsArgumentOutOfRangeException()
 	{
 		using MemoryStream stream = new();
@@ -98,8 +107,7 @@ public class LEB128Tests
 	[Theory]
 	[InlineData(new byte[] { 0x80 })]
 	[InlineData(new byte[] { 0x80, 0x80 })]
-	[InlineData(new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF })]
-	public void ReadUnsigned_WhenAnyContinuationSequenceIsTruncated_ThrowsEndOfStreamException(byte[] bytes)
+	public void ReadUnsigned_WhenInputEndsBeforeNineBytes_ThrowsEndOfStreamException(byte[] bytes)
 	{
 		using MemoryStream stream = new(bytes);
 		using BinaryReader reader = new(stream);
