@@ -17,6 +17,10 @@ func _initialize() -> void:
 	_test_parser_diagnostics()
 	_test_parser_diagnostic_parity()
 	_test_semantic_analysis()
+	_test_bytecode_lowering()
+	_test_bytecode_lowering_frame_autoadvance_and_choices()
+	_test_bytecode_lowering_float32_overflow()
+	_test_bytecode_lowering_end_inside_choice()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -219,6 +223,144 @@ func _test_semantic_analysis() -> void:
 	var valid_file := GDCFile.new("Player", [GDCDialogue.new("greeting")], ["Base"])
 	var valid_result := GDCSemanticAnalyzer.new().analyze(valid_file)
 	_check(valid_result.is_valid(), "Expected a valid file to pass semantic analysis.")
+
+
+
+func _test_bytecode_lowering() -> void:
+	var source := """character Player
+dialogue start as Narrator:
+	speaker Guide say "Hello"
+	autoadvance 1.5
+	speaker Player
+	wait 2.5
+	wait 12f
+	wait 3pf
+	event door_opened
+	switch next
+	end
+dialogue next:
+	end
+"""
+	var parsed := _parse(source)
+	_check(parsed.is_valid(), "Expected bytecode lowering fixture to parse.")
+	if not parsed.is_valid():
+		return
+
+	var result := GDCBytecodeLowerer.new().lower(parsed.file)
+	_check(result.is_valid(), "Expected valid syntax to lower without diagnostics.")
+	_check(result.dialogues.size() == 2, "Expected both dialogues to lower.")
+	if result.dialogues.size() != 2:
+		return
+
+	var start: GDCBytecodeDialogue = result.dialogues[0]
+	_check(start.identifier == "start" and start.speaker_override == "Narrator", "Expected dialogue metadata to be preserved.")
+	_check(start.instructions.size() == 8, "Expected all top-level instructions to lower.")
+	if start.instructions.size() != 8:
+		return
+
+	var say: GDCBytecodeSayInstruction = start.instructions[0]
+	_check(say.text == "Hello" and say.speaker_override == "Guide", "Expected say text and speaker override to be preserved.")
+	_check(say.has_auto_advance and say.auto_advance_unit == GDCBytecodeWaitInstruction.Unit.SECONDS, "Expected seconds auto-advance to be preserved.")
+	_check(is_equal_approx(say.auto_advance_seconds, 1.5), "Expected seconds auto-advance duration.")
+
+	_check(start.instructions[1] is GDCBytecodeSetSpeakerInstruction, "Expected set-speaker lowering.")
+	var seconds_wait: GDCBytecodeWaitInstruction = start.instructions[2]
+	_check(seconds_wait.unit == GDCBytecodeWaitInstruction.Unit.SECONDS and is_equal_approx(seconds_wait.seconds, 2.5), "Expected seconds wait lowering.")
+	var frame_wait: GDCBytecodeWaitInstruction = start.instructions[3]
+	_check(frame_wait.unit == GDCBytecodeWaitInstruction.Unit.FRAMES and frame_wait.frames == 12, "Expected process-frame wait lowering.")
+	var physics_wait: GDCBytecodeWaitInstruction = start.instructions[4]
+	_check(physics_wait.unit == GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES and physics_wait.frames == 3, "Expected physics-frame wait lowering.")
+	_check(start.instructions[5] is GDCBytecodeEventInstruction, "Expected event lowering.")
+	_check((start.instructions[5] as GDCBytecodeEventInstruction).identifier == "door_opened", "Expected event identifier.")
+	_check(start.instructions[6] is GDCBytecodeSwitchInstruction, "Expected switch lowering.")
+	_check((start.instructions[6] as GDCBytecodeSwitchInstruction).dialogue_identifier == "next", "Expected switch target.")
+	_check(start.instructions[7] is GDCBytecodeEndInstruction, "Expected end lowering.")
+
+
+func _test_bytecode_lowering_frame_autoadvance_and_choices() -> void:
+	var source := """character Player
+dialogue start:
+	say "Process"
+	autoadvance 60f
+	say "Physics"
+	autoadvance 30pf
+	choice:
+		"First":
+			say "Inside"
+			choice:
+				"Nested":
+					event selected
+		"Second":
+			wait 3f
+	end
+"""
+	var parsed := _parse(source)
+	_check(parsed.is_valid(), "Expected frame auto-advance and nested choice source to parse.")
+	if not parsed.is_valid():
+		return
+	var result := GDCBytecodeLowerer.new().lower(parsed.file)
+	_check(result.is_valid(), "Expected frame auto-advance and nested choice lowering to succeed.")
+	if not result.is_valid():
+		return
+	var instructions = result.dialogues[0].instructions
+	var process: GDCBytecodeSayInstruction = instructions[0]
+	var physics: GDCBytecodeSayInstruction = instructions[1]
+	_check(process.auto_advance_unit == GDCBytecodeWaitInstruction.Unit.FRAMES and process.auto_advance_frames == 60, "Expected process-frame auto-advance.")
+	_check(physics.auto_advance_unit == GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES and physics.auto_advance_frames == 30, "Expected physics-frame auto-advance.")
+	var choice: GDCBytecodeChoiceInstruction = instructions[2]
+	_check(choice.options.size() == 2, "Expected both choice options.")
+	if choice.options.size() == 2:
+		_check(choice.options[0].instructions[0] is GDCBytecodeSayInstruction, "Expected nested option say lowering.")
+		var nested: GDCBytecodeChoiceInstruction = choice.options[0].instructions[1]
+		_check(nested.options[0].instructions[0] is GDCBytecodeEventInstruction, "Expected recursive nested choice lowering.")
+		var option_wait: GDCBytecodeWaitInstruction = choice.options[1].instructions[0]
+		_check(option_wait.unit == GDCBytecodeWaitInstruction.Unit.FRAMES and option_wait.frames == 3, "Expected wait lowering inside a choice option.")
+
+
+func _test_bytecode_lowering_float32_overflow() -> void:
+	var file := GDCFile.new(
+		"Player",
+		[
+			GDCDialogue.new(
+				"start",
+				[
+					GDCSayInstruction.new("Hello"),
+					GDCWaitInstruction.new(1.0)
+				]
+			)
+		]
+	)
+	file.dialogues[0].instructions[0].has_auto_advance = true
+	file.dialogues[0].instructions[0].auto_advance_seconds = 1.0e100
+	file.dialogues[0].instructions[1].duration = 1.0e100
+
+	var result := GDCBytecodeLowerer.new().lower(file)
+	_check(not result.is_valid(), "Expected float32 overflow to produce lowering diagnostics.")
+	_check(result.diagnostics.size() == 2, "Expected both auto-advance and wait overflow diagnostics.")
+	if result.diagnostics.size() == 2:
+		_check(result.diagnostics[0].code == "LWR003", "Expected LWR003 for auto-advance float32 overflow.")
+		_check(result.diagnostics[1].code == "LWR004", "Expected LWR004 for wait float32 overflow.")
+
+
+func _test_bytecode_lowering_end_inside_choice() -> void:
+	var file := GDCFile.new(
+		"Player",
+		[
+			GDCDialogue.new(
+				"start",
+				[
+					GDCChoiceInstruction.new([
+						GDCChoiceOption.new("Finish", [GDCEndInstruction.new()])
+					])
+				]
+			)
+		]
+	)
+	var result := GDCBytecodeLowerer.new().lower(file)
+	_check(result.is_valid(), "Expected end inside a choice option to lower.")
+	if result.is_valid():
+		var choice: GDCBytecodeChoiceInstruction = result.dialogues[0].instructions[0]
+		_check(choice.options[0].instructions[0] is GDCBytecodeEndInstruction, "Expected nested end instruction lowering.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
