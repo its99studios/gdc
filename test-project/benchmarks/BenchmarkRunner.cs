@@ -152,8 +152,7 @@ public partial class BenchmarkRunner : Node
                 source.Append("\tevent event_").Append(index).AppendLine();
                 if (index < count)
                     source.Append("\tswitch switch_").Append(index + 1).AppendLine();
-                else
-                    source.AppendLine("\tend");
+                source.AppendLine("\tend");
             }
             return source.ToString();
         }
