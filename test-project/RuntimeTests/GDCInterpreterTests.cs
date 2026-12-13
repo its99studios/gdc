@@ -344,6 +344,11 @@ public sealed class GDCInterpreterTests
     [RequireGodotRuntime]
     public void Say_WithSpeakerOverride_DoesNotChangePersistentSpeaker()
     {
+        const string action = "gdc_test_speaker_override";
+        if (InputMap.HasAction(action))
+            InputMap.EraseAction(action);
+        InputMap.AddAction(action);
+
         GDCInterpreter interpreter = new();
         List<string> speakers = [];
 
@@ -352,6 +357,7 @@ public sealed class GDCInterpreterTests
             Callable.From<string, string, bool, double>(
                 (_, speaker, _, _) => speakers.Add(speaker)));
 
+        interpreter.SetAdvanceInput(action);
         interpreter.Start(
             CreateFileWithInstructions(
                 new GDCSetSpeakerInstruction("PersistentSpeaker"),
@@ -361,13 +367,16 @@ public sealed class GDCInterpreterTests
 
         AssertThat(speakers).ContainsExactly("TemporarySpeaker");
 
-        interpreter.Advance();
+        Input.ActionPress(action);
+        interpreter._Process(0);
+        Input.ActionRelease(action);
 
         AssertThat(speakers).ContainsExactly(
             "TemporarySpeaker",
             "PersistentSpeaker");
 
         interpreter.Free();
+        InputMap.EraseAction(action);
     }
 
     [TestCase]
