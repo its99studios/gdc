@@ -7,13 +7,18 @@ on:
         description: Git tag whose source tree will be packaged
         required: true
         type: string
+      release_name:
+        description: Release title used to select the package to attach
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  package:
-    name: Package and Publish Release
+  package-native:
+    name: Package GDC Native
+    if: ${{ contains(inputs.release_name, 'GDC Native') && !contains(inputs.release_name, 'GDC Mono') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -23,7 +28,7 @@ jobs:
           ref: ${{ inputs.tag }}
           fetch-depth: 0
 
-      - name: Validate package contents
+      - name: Validate Native package contents
         shell: bash
         run: |
           set -euo pipefail
@@ -42,21 +47,7 @@ jobs:
             }
           done
 
-          for path in \
-            packages/GDC.Mono/Bytecode \
-            packages/GDC.Mono/Language \
-            packages/GDC.Mono/Project \
-            packages/GDC.Mono/Runtime \
-            packages/GDC.Mono/Versioning \
-            packages/GDC.Mono/Properties \
-            packages/GDC.Mono/GDC.Mono.csproj; do
-            test -e "$path" || {
-              echo "GDC.Mono package is missing: $path" >&2
-              exit 1
-            }
-          done
-
-      - name: Create package archives
+      - name: Create and validate Native archive
         shell: bash
         run: |
           set -euo pipefail
@@ -68,29 +59,12 @@ jobs:
               Bytecode Language Project Runtime Versioning addons
           )
 
-          (
-            cd packages/GDC.Mono
-            zip -qr ../../dist/GDC.Mono.zip \
-              Bytecode Language Project Runtime Versioning Properties GDC.Mono.csproj
-          )
-
           unzip -t dist/GDC.Native.zip
-          unzip -t dist/GDC.Mono.zip
 
-      - name: Publish release assets
+      - name: Attach Native archive to release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
-          name: ${{ inputs.tag == 'latest' && 'GDC Latest' || format('GDC {0}', inputs.tag) }}
-          body: |
-            Packages built from the exact source tree at tag `${{ inputs.tag }}`.
-
-            - `GDC.Native.zip`: Godot GDScript implementation and editor plugin.
-            - `GDC.Mono.zip`: Godot .NET implementation.
-          files: |
-            dist/GDC.Native.zip
-            dist/GDC.Mono.zip
-          prerelease: ${{ inputs.tag == 'latest' }}
-          make_latest: false
+          files: dist/GDC.Native.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
