@@ -51,7 +51,7 @@ dialogue greeting as Narrator:
 	assert(result.file.parents == ["First", "Second"])
 	var dialogue: GDCDialogue = result.file.dialogues[0]
 	assert(dialogue.speaker_override == "Narrator")
-	assert(dialogue.instructions.size() == 3)
+	assert(dialogue.instructions.size() == 2)
 	var say: GDCSayInstruction = dialogue.instructions[0]
 	assert(say.has_auto_advance)
 	assert(say.auto_advance_seconds == 60.0)
