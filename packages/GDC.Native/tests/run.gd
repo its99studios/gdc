@@ -46,6 +46,7 @@ func _initialize() -> void:
 	_test_runtime_loader_path_and_uid()
 	_test_runtime_loader_cache_and_static_api()
 	_test_project_compile_load_and_interpret_end_to_end()
+	_test_interpreter_runtime_parity_edges()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -1128,6 +1129,111 @@ dialogue intro:
 	_remove_temp_project(fixture_root)
 	if FileAccess.file_exists(output_path):
 		DirAccess.remove_absolute(output_path)
+
+
+
+func _test_interpreter_runtime_parity_edges() -> void:
+	var errors: Array[String] = []
+	var interpreter = InterpreterScript.new()
+	interpreter.execution_error.connect(func(message: String) -> void:
+		errors.append(message)
+	)
+	interpreter.start(null, "intro")
+	_check(errors == ["Cannot start a dialogue with a null bytecode file."], "Expected null bytecode files to emit an execution error.")
+	errors.clear()
+	interpreter.start(GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", []), "missing")
+	_check(errors.size() == 1 and errors[0].contains("was not found"), "Expected missing dialogue identifiers to emit an execution error.")
+	interpreter.free()
+
+	var action := "gdc_native_speaker_override"
+	if InputMap.has_action(action):
+		InputMap.erase_action(action)
+	InputMap.add_action(action)
+	var speaker_interpreter = InterpreterScript.new()
+	var speakers: Array[String] = []
+	speaker_interpreter.dialogue_line_requested.connect(func(_text: String, speaker: String, _auto: bool, _seconds: float) -> void:
+		speakers.append(speaker)
+	)
+	speaker_interpreter.set_advance_input(action)
+	speaker_interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeSetSpeakerInstruction.new("Persistent"),
+				GDCBytecodeSayInstruction.new("Temporary line", "Temporary"),
+				GDCBytecodeSayInstruction.new("Persistent line")
+			], "intro")
+		]),
+		"intro"
+	)
+	_check(speakers == ["Temporary"], "Expected per-line speaker override.")
+	Input.action_press(action)
+	speaker_interpreter._process(0.0)
+	Input.action_release(action)
+	_check(speakers == ["Temporary", "Persistent"], "Expected per-line speaker override not to mutate persistent speaker.")
+	speaker_interpreter.free()
+	InputMap.erase_action(action)
+
+	var auto_interpreter = InterpreterScript.new()
+	var auto_lines: Array[String] = []
+	auto_interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+		auto_lines.append(text)
+	)
+	var auto_say := GDCBytecodeSayInstruction.new("First")
+	auto_say.has_auto_advance = true
+	auto_say.auto_advance_seconds = 1.0
+	auto_interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				auto_say,
+				GDCBytecodeSayInstruction.new("Second")
+			], "intro")
+		]),
+		"intro"
+	)
+	auto_interpreter._process(0.5)
+	_check(auto_lines == ["First"], "Expected timed auto-advance to wait for its duration.")
+	auto_interpreter._process(0.5)
+	_check(auto_lines == ["First", "Second"], "Expected timed auto-advance to resume automatically.")
+	auto_interpreter.free()
+
+	var missing_switch = InterpreterScript.new()
+	var switch_errors: Array[String] = []
+	var finished: Array[String] = []
+	missing_switch.execution_error.connect(func(message: String) -> void:
+		switch_errors.append(message)
+	)
+	missing_switch.dialogue_finished.connect(func(identifier: String) -> void:
+		finished.append(identifier)
+	)
+	missing_switch.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([GDCBytecodeSwitchInstruction.new("missing")], "intro")
+		]),
+		"intro"
+	)
+	_check(switch_errors.size() == 1 and switch_errors[0].contains("was not found"), "Expected unresolved switch targets to emit execution errors.")
+	_check(finished == ["intro"], "Expected unresolved switch targets to stop and finish the dialogue.")
+	missing_switch.free()
+
+	var stop_interpreter = InterpreterScript.new()
+	var stopped: Array[String] = []
+	var stopped_finished: Array[String] = []
+	stop_interpreter.dialogue_stopped.connect(func(identifier: String) -> void:
+		stopped.append(identifier)
+	)
+	stop_interpreter.dialogue_finished.connect(func(identifier: String) -> void:
+		stopped_finished.append(identifier)
+	)
+	stop_interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([GDCBytecodeSayInstruction.new("Waiting")], "intro")
+		]),
+		"intro"
+	)
+	stop_interpreter.stop()
+	stop_interpreter.stop()
+	_check(stopped == ["intro"] and stopped_finished == ["intro"], "Expected Stop to emit stopped and finished exactly once.")
+	stop_interpreter.free()
 
 
 func _test_parent_and_speaker_tokens() -> void:
