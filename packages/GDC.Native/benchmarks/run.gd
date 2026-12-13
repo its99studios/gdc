@@ -72,7 +72,7 @@ func _run() -> void:
 		push_error("Could not open raw benchmark CSV output: %s" % raw_output_path)
 		quit(1)
 		return
-	raw_file.store_string("\\n".join(_raw_csv) + "\\n")
+	raw_file.store_string("\n".join(_raw_csv) + "\n")
 	raw_file.close()
 	print("GDC.Native raw benchmark results: %s" % ProjectSettings.globalize_path(raw_output_path))
 	print("GDC.Native benchmark results: %s" % ProjectSettings.globalize_path(output_path))
