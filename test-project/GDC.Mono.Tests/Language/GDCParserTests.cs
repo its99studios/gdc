@@ -155,7 +155,7 @@ dialogue greeting:
 	}
 
 	[Fact]
-	public void ReportsEndInsideChoiceWithoutLosingFollowingInstructions()
+	public void ParsesEndInsideChoiceOption()
 	{
 		const string source = """
 character Player
@@ -163,17 +163,19 @@ dialogue greeting:
 	choice:
 		"Continue":
 			end
-			say "Still here"
+			say "Unreachable"
 	end
 """;
 
 		GDCParseResult result = new GDCParser().Parse(source);
 
-		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "PAR008");
+		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
 		GDCChoiceSyntax choice = Assert.IsType<GDCChoiceSyntax>(
 			result.file!.dialogues[0].instructions[0]);
 		GDCChoiceOptionSyntax option = Assert.Single(choice.options);
-		Assert.Contains(option.instructions, instruction => instruction is GDCSaySyntax);
+		Assert.Collection(option.instructions,
+			instruction => Assert.IsType<GDCEndSyntax>(instruction),
+			instruction => Assert.IsType<GDCSaySyntax>(instruction));
 		Assert.IsType<GDCEndSyntax>(result.file.dialogues[0].instructions[^1]);
 	}
 }

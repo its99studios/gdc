@@ -230,8 +230,14 @@ public sealed class GDCParser
 			}
 			else if (MatchKeyword("end"))
 			{
-				if (nested) Report("PAR008", "'end' can only terminate a dialogue, not a choice option.", token);
-				else if (ended) Report("PAR009", "A dialogue can only have one 'end' instruction.", token);
+				if (nested)
+				{
+					instructions.Add(new GDCEndSyntax(Location(token)));
+				}
+				else if (ended)
+				{
+					Report("PAR009", "A dialogue can only have one 'end' instruction.", token);
+				}
 				else
 				{
 					instructions.Add(new GDCEndSyntax(Location(token)));

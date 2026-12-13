@@ -63,15 +63,6 @@ public sealed class GDCBytecodeLowerer
 					break;
 
 				case GDCEndSyntax:
-					if (nested)
-					{
-						Report(
-							"LWR001",
-						"The end instruction cannot appear inside a choice option.",
-						syntax.location);
-						break;
-					}
-
 					instructions.Add(new GDCEndInstruction());
 					break;
 

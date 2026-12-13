@@ -872,6 +872,44 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void SelectChoice_WithEndInstruction_FinishesDialogueImmediately()
+    {
+        GDCInterpreter interpreter = new();
+        string? finishedIdentifier = null;
+        string? lineText = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueFinished,
+            Callable.From<string>(identifier => finishedIdentifier = identifier));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (text, _, _, _) => lineText = text));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCChoiceInstruction(
+                [
+                    new GDCChoiceOption(
+                        "Finish",
+                        [
+                            new GDCEndInstruction(),
+                            new GDCSayInstruction("This must never appear.")
+                        ])
+                ]),
+                new GDCSayInstruction("Parent dialogue must not continue.")),
+            "intro");
+
+        interpreter.SelectChoice(0);
+
+        AssertThat(finishedIdentifier).IsEqual("intro");
+        AssertThat(lineText).IsNull();
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void End_EmitsDialogueFinished()
     {
         GDCInterpreter interpreter = new();

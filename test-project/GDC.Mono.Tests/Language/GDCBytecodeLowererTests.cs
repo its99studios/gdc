@@ -159,7 +159,7 @@ public sealed class GDCBytecodeLowererTests
 	}
 
 	[Fact]
-	public void Lower_ReportsEndInsideChoiceOption()
+	public void Lower_MapsEndInsideChoiceOption()
 	{
 		GDCFileSyntax file = new("Player",
 		[
@@ -167,15 +167,17 @@ public sealed class GDCBytecodeLowererTests
 			[
 				new GDCChoiceSyntax(
 				[
-					new GDCChoiceOptionSyntax("Invalid", [new GDCEndSyntax(_location)], _location)
+					new GDCChoiceOptionSyntax("Finish", [new GDCEndSyntax(_location)], _location)
 				], _location)
 			], _location)
 		], _location);
 
 		GDCBytecodeLoweringResult result = new GDCBytecodeLowerer().Lower(file);
 
-		Assert.False(result.is_valid);
-		Assert.Contains(result.diagnostics, diagnostic => diagnostic.code == "LWR001");
+		Assert.True(result.is_valid);
+		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(
+			Assert.Single(result.dialogues[0].instructions));
+		Assert.IsType<GDCEndInstruction>(Assert.Single(choice.options[0].instructions));
 	}
 
 	[Fact]
