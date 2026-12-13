@@ -118,14 +118,14 @@ public partial class BenchmarkRunner : Node
         }
 
         List<double> samples = new(MeasuredIterations);
-        List<long> allocations = new(MeasuredIterations);
+        List<ulong> allocations = new(MeasuredIterations);
         for (int index = 0; index < MeasuredIterations; index++)
         {
-            long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
+            ulong allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
             long start = Time.GetTicksUsec();
             bool valid = operation();
             double elapsed = Time.GetTicksUsec() - start;
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            ulong allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
             if (!valid)
             {
