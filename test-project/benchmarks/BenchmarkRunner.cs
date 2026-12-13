@@ -51,7 +51,7 @@ public partial class BenchmarkRunner : Node
             RecordPhase(csv, rawCsv, name, "compile", () =>
             {
                 GDCCompilationResult result = compiler.Compile(source);
-                return result.is_valid && result.bytecode?.Length == bytecode.Length;
+                return result.is_valid && result.bytecode is not null && result.bytecode.SequenceEqual(bytecode);
             }, 1, bytecode.Length);
 
             RecordPhase(csv, rawCsv, name, "bytecode_read", () =>
