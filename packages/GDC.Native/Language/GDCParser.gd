@@ -30,7 +30,7 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 		if not first_parent.is_empty():
 			parents.append(first_parent)
 		while _match(GDCToken.Type.COMMA):
-			var parent := _consume_identifier("Expected a parent character identifier after ','.")
+			var parent := _consume_identifier("Expected a parent character identifier after ','.", "PAR013")
 			if not parent.is_empty():
 				if parent in parents:
 					_error("Parent character '%s' is listed more than once." % parent, "PAR016")
@@ -43,7 +43,7 @@ func parse(p_tokens: Array[GDCToken], p_lexer_diagnostics: Array[GDCLexerDiagnos
 		_error("A GDC file must begin with a character declaration.", "PAR001")
 		return GDCParseResult.new(null, errors, p_lexer_diagnostics, diagnostics)
 
-	character = _consume_identifier("Expected a character identifier.")
+	character = _consume_identifier("Expected a character identifier.", "PAR013")
 	_consume_line_end()
 	if character.is_empty():
 		return GDCParseResult.new(null, errors, p_lexer_diagnostics, diagnostics)
@@ -99,7 +99,7 @@ func _parse_dialogue() -> GDCDialogue:
 			else:
 				speaker_override = speaker_value
 		else:
-			speaker_override = _consume_identifier("Expected a speaker name after 'as'.")
+			speaker_override = _consume_identifier("Expected a speaker name after 'as'.", "PAR013")
 
 	_consume(
 		GDCToken.Type.COLON,
@@ -209,7 +209,7 @@ func _parse_instruction_block(
 # Parses a say instruction.
 func _parse_say() -> GDCSayInstruction:
 	if not _check(GDCToken.Type.STRING):
-		_consume_string("Expected dialogue text after 'say'.")
+		_consume_string("Expected dialogue text after 'say'.", "PAR014")
 		_consume_line_end()
 		return null
 
@@ -224,7 +224,7 @@ func _parse_say() -> GDCSayInstruction:
 # Parses either a speaker change or a speaker-prefixed say.
 func _parse_speaker() -> GDCInstruction:
 	if not _check(GDCToken.Type.IDENTIFIER):
-		_consume_identifier("Expected a speaker identifier.")
+		_consume_identifier("Expected a speaker identifier.", "PAR013")
 		_consume_line_end()
 		return null
 
@@ -248,7 +248,7 @@ func _parse_speaker() -> GDCInstruction:
 # Parses a wait instruction.
 func _parse_wait() -> GDCWaitInstruction:
 	if not _check(GDCToken.Type.NUMBER):
-		_consume_number("Expected a duration after 'wait'.")
+		_consume_number("Expected a duration after 'wait'.", "PAR014")
 		_consume_line_end()
 		return null
 
@@ -286,7 +286,7 @@ func _parse_wait_unit(command: String, diagnostic_code: String) -> GDCWaitInstru
 # Parses an event instruction.
 func _parse_event() -> GDCEventInstruction:
 	if not _check(GDCToken.Type.IDENTIFIER):
-		_consume_identifier("Expected an event identifier.")
+		_consume_identifier("Expected an event identifier.", "PAR013")
 		_consume_line_end()
 		return null
 
@@ -300,7 +300,7 @@ func _parse_autoadvance(
 	instructions: Array[GDCInstruction]
 ) -> void:
 	if not _check(GDCToken.Type.NUMBER):
-		_consume_number("Expected an auto-advance duration.")
+		_consume_number("Expected an auto-advance duration.", "PAR014")
 		_consume_line_end()
 		return
 
@@ -327,7 +327,7 @@ func _parse_autoadvance(
 					previous.auto_advance_seconds = duration
 					previous.auto_advance_unit = unit
 			else:
-				_error("'autoadvance' must follow a 'say' instruction.")
+				_error("'autoadvance' must follow a 'say' instruction.", "PAR005")
 
 	_consume_line_end()
 
@@ -343,7 +343,7 @@ func _parse_choice() -> GDCChoiceInstruction:
 	_consume_line_end()
 
 	if not _check(GDCToken.Type.INDENT):
-		_error("A choice block must contain at least one option.")
+		_error("A choice block must contain at least one option.", "PAR014")
 		return GDCChoiceInstruction.new()
 
 	_advance()
@@ -358,24 +358,24 @@ func _parse_choice() -> GDCChoiceInstruction:
 			break
 
 		if not _check(GDCToken.Type.STRING):
-			_error("Expected a quoted choice option.")
+			_error("Expected a quoted choice option.", "PAR014")
 			_synchronize_line()
 			continue
 
 		var option_text := str(_advance().value)
 
 		if not _match(GDCToken.Type.COLON):
-			_error("Expected ':' after choice option.")
+			_error("Expected ':' after choice option.", "PAR014")
 			_synchronize_line()
 			continue
 
 		if not _match(GDCToken.Type.NEWLINE):
-			_error("Expected the end of the choice option declaration.")
+			_error("Unexpected content after the instruction.", "PAR015")
 			_synchronize_line()
 			continue
 
 		if not _match(GDCToken.Type.INDENT):
-			_error("Expected indented choice instructions.")
+			_error("Expected indented choice instructions.", "PAR014")
 			if _check(GDCToken.Type.NEWLINE):
 				_synchronize_line()
 			continue
@@ -384,8 +384,8 @@ func _parse_choice() -> GDCChoiceInstruction:
 
 		if option_identifiers.has(option_text):
 			_error(
-				"Duplicate choice option '%s'."
-				% option_text
+				"Choice option '%s' is duplicated." % option_text,
+				"PAR011"
 			)
 		else:
 			option_identifiers[option_text] = true
@@ -402,7 +402,7 @@ func _parse_choice() -> GDCChoiceInstruction:
 # Parses a switch instruction.
 func _parse_switch() -> GDCSwitchInstruction:
 	if not _check(GDCToken.Type.IDENTIFIER):
-		_consume_identifier("Expected a dialogue identifier after 'switch'.")
+		_consume_identifier("Expected a dialogue identifier after 'switch'.", "PAR013")
 		_consume_line_end()
 		return null
 
@@ -415,7 +415,7 @@ func _consume_identifier(message: String, code: String = "PAR013") -> String:
 	if _check(GDCToken.Type.IDENTIFIER):
 		return str(_advance().value)
 
-	_error(message)
+	_error(message, code)
 	return ""
 
 
@@ -433,7 +433,7 @@ func _consume_number(message: String, code: String = "PAR014") -> float:
 	if _check(GDCToken.Type.NUMBER):
 		return float(_advance().value)
 
-	_error(message)
+	_error(message, code)
 	return 0.0
 
 
@@ -454,7 +454,7 @@ func _consume(
 	if _check(type):
 		return _advance()
 
-	_error(message)
+	_error(message, code)
 	return null
 
 
