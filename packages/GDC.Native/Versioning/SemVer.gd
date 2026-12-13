@@ -80,10 +80,7 @@ func compare_to(other: SemVer) -> int:
 		var right_numeric := _is_numeric(right[index])
 		var comparison := 0
 		if left_numeric and right_numeric:
-			var left_number := int(left[index])
-			var right_number := int(right[index])
-			if left_number != right_number:
-				comparison = -1 if left_number < right_number else 1
+			comparison = _compare_numeric_identifiers(left[index], right[index])
 		elif left_numeric != right_numeric:
 			comparison = -1 if left_numeric else 1
 		else:
@@ -152,6 +149,12 @@ static func _is_numeric(value: String) -> bool:
 		if code < 48 or code > 57:
 			return false
 	return true
+
+
+static func _compare_numeric_identifiers(left: String, right: String) -> int:
+	if left.length() != right.length():
+		return -1 if left.length() < right.length() else 1
+	return _compare_ascii(left, right)
 
 
 static func _compare_ascii(left: String, right: String) -> int:
