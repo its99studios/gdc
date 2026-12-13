@@ -21,7 +21,8 @@ internal sealed class GDCDialogueLoader
 
 	public GDCLoadResult Load(string pathOrUid)
 	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(pathOrUid);
+		if (string.IsNullOrWhiteSpace(pathOrUid))
+			return Failure("LOAD000", "A dialogue source path or UID is required.", pathOrUid ?? string.Empty);
 
 		string sourcePath;
 		if (pathOrUid.StartsWith("uid://", StringComparison.Ordinal))
@@ -36,16 +37,24 @@ internal sealed class GDCDialogueLoader
 		}
 		else
 		{
-			throw new ArgumentException("The path must begin with 'res://' or 'uid://'.", nameof(pathOrUid));
+			return Failure("LOAD000", "The path must begin with 'res://' or 'uid://'.", pathOrUid);
 		}
 
 		if (!sourcePath.StartsWith("res://", StringComparison.Ordinal))
 			return Failure("LOAD002", "The resource UID did not resolve to a project resource path.", pathOrUid);
 
 		if (!sourcePath.EndsWith(".gdc2", StringComparison.OrdinalIgnoreCase))
-			throw new ArgumentException("The resolved resource must be a .gdc2 dialogue source file.", nameof(pathOrUid));
+			return Failure("LOAD005", "The resolved resource must be a .gdc2 dialogue source file.", sourcePath);
 
-		string sourceFilePath = ResolveProjectPath(sourcePath);
+		string sourceFilePath;
+		try
+		{
+			sourceFilePath = ResolveProjectPath(sourcePath);
+		}
+		catch (ArgumentException)
+		{
+			return Failure("LOAD005", "The resource path must remain inside the project directory.", sourcePath);
+		}
 		if (!_cache.TryGetValue(sourceFilePath, out GDCBytecodeFile? bytecodeFile))
 		{
 			if (!File.Exists(sourceFilePath))

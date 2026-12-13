@@ -10,7 +10,7 @@ public sealed class GDCLoadDiagnostic
 	{
 		ArgumentException.ThrowIfNullOrWhiteSpace(code);
 		ArgumentException.ThrowIfNullOrWhiteSpace(message);
-		ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+		ArgumentNullException.ThrowIfNull(sourcePath);
 
 		this.code = code;
 		this.message = message;

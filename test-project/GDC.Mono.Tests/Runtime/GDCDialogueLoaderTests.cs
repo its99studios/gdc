@@ -121,21 +121,51 @@ public sealed class GDCDialogueLoaderTests
 	}
 
 	[Fact]
-	public void Load_RejectsPathsOutsideProject()
+	public void Load_PathOutsideProjectReturnsDiagnostic()
 	{
 		using TemporaryProject project = new();
 		GDCDialogueLoader loader = new(project.path, _ => null);
 
-		Assert.Throws<ArgumentException>(() => loader.Load("res://../outside.gdc2"));
+		GDCLoadResult result = loader.Load("res://../outside.gdc2");
+
+		Assert.False(result.is_valid);
+		Assert.Equal("LOAD005", result.diagnostic!.code);
 	}
 
 	[Fact]
-	public void Load_RejectsPathsWithoutSupportedScheme()
+	public void Load_PathWithoutSupportedSchemeReturnsDiagnostic()
 	{
 		using TemporaryProject project = new();
 		GDCDialogueLoader loader = new(project.path, _ => null);
 
-		Assert.Throws<ArgumentException>(() => loader.Load("Characters/Player.gdc2"));
+		GDCLoadResult result = loader.Load("Characters/Player.gdc2");
+
+		Assert.False(result.is_valid);
+		Assert.Equal("LOAD000", result.diagnostic!.code);
+	}
+
+	[Fact]
+	public void Load_EmptyPathReturnsDiagnostic()
+	{
+		using TemporaryProject project = new();
+		GDCDialogueLoader loader = new(project.path, _ => null);
+
+		GDCLoadResult result = loader.Load(string.Empty);
+
+		Assert.False(result.is_valid);
+		Assert.Equal("LOAD000", result.diagnostic!.code);
+	}
+
+	[Fact]
+	public void Load_UnsupportedExtensionReturnsDiagnostic()
+	{
+		using TemporaryProject project = new();
+		GDCDialogueLoader loader = new(project.path, _ => null);
+
+		GDCLoadResult result = loader.Load("res://Characters/Player.txt");
+
+		Assert.False(result.is_valid);
+		Assert.Equal("LOAD005", result.diagnostic!.code);
 	}
 
 	private static byte[] Compile(string characterName)

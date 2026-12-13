@@ -9,7 +9,6 @@ public static class GDC
 
 	public static GDCLoadResult Load(string pathOrUid)
 	{
-		ArgumentException.ThrowIfNullOrWhiteSpace(pathOrUid);
 		return GetLoader().Load(pathOrUid);
 	}
 
