@@ -30,6 +30,8 @@ func _initialize() -> void:
 	_test_bytecode_instruction_reader_rejects_invalid_data()
 	_test_bytecode_file_round_trip()
 	_test_bytecode_file_rejects_invalid_data()
+	_test_compiler_pipeline()
+	_test_compiler_diagnostics()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -594,6 +596,64 @@ func _test_bytecode_file_rejects_invalid_data() -> void:
 		var truncated := valid.data.slice(0, valid.data.size() - 1)
 		_check(not GDCBytecodeReader.new().read(truncated).is_valid(), "Expected reader to reject truncated payloads.")
 	_check(not GDCBytecodeReader.new().read(PackedByteArray([0, 0, 0, 0])).is_valid(), "Expected reader to reject an invalid signature.")
+
+
+
+func _test_compiler_pipeline() -> void:
+	var source := """extends BaseCharacter, SecondaryCharacter
+character Player
+dialogue greeting as Narrator:
+	say "Hello!"
+	autoadvance 1.5
+	choice:
+		"Continue":
+			event continued
+		"Leave":
+			say "Goodbye."
+	end
+"""
+	var result := GDCCompiler.new().compile(source)
+	_check(result.is_valid(), "Expected valid source to compile: %s" % _compilation_messages(result))
+	if not result.is_valid():
+		return
+
+	var loaded := GDCBytecodeReader.new().read(result.bytecode)
+	_check(loaded.is_valid(), "Expected compiler output to be readable bytecode.")
+	if not loaded.is_valid():
+		return
+	_check(loaded.file.character_name == "Player", "Expected compiler to preserve character name.")
+	_check(loaded.file.parents == ["BaseCharacter", "SecondaryCharacter"], "Expected compiler to preserve parent names.")
+	var dialogue: GDCBytecodeDialogue = loaded.file.dialogues[0]
+	_check(dialogue.identifier == "greeting" and dialogue.speaker_override == "Narrator", "Expected compiler to preserve dialogue metadata.")
+	var say: GDCBytecodeSayInstruction = dialogue.instructions[0]
+	_check(say.text == "Hello!" and say.has_auto_advance, "Expected compiler to lower Say and auto-advance.")
+	var choice: GDCBytecodeChoiceInstruction = dialogue.instructions[1]
+	_check(choice.options.size() == 2, "Expected compiler to preserve both choice options.")
+	_check((choice.options[0].instructions[0] as GDCBytecodeEventInstruction).identifier == "continued", "Expected compiler to preserve nested events.")
+
+
+func _test_compiler_diagnostics() -> void:
+	var lexical := GDCCompiler.new().compile("""character Player
+dialogue greeting:
+	say "Hello" $
+	end
+""")
+	_check(not lexical.is_valid(), "Expected lexical errors to prevent bytecode generation.")
+	_check(lexical.diagnostics.any(func(diagnostic): return diagnostic.stage == GDCCompilationStage.Stage.LEXING and diagnostic.code == "LEX003"), "Expected compiler to report lexer diagnostics.")
+
+	var syntax := GDCCompiler.new().compile("""character Player
+dialogue greeting:
+	say "Hello"
+""")
+	_check(not syntax.is_valid(), "Expected syntax errors to prevent bytecode generation.")
+	_check(syntax.diagnostics.any(func(diagnostic): return diagnostic.stage == GDCCompilationStage.Stage.PARSING and diagnostic.code == "PAR004"), "Expected compiler to report parser diagnostics.")
+
+
+func _compilation_messages(result: GDCCompilationResult) -> String:
+	var messages: Array[String] = []
+	for diagnostic in result.diagnostics:
+		messages.append("%s: %s" % [diagnostic.code, diagnostic.message])
+	return "\n".join(messages)
 
 
 func _test_parent_and_speaker_tokens() -> void:
