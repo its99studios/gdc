@@ -26,6 +26,8 @@ func _initialize() -> void:
 	_test_bytecode_file_and_compatibility()
 	_test_bytecode_header_and_metadata()
 	_test_bytecode_dialogue_directory()
+	_test_bytecode_instruction_round_trip()
+	_test_bytecode_instruction_reader_rejects_invalid_data()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -462,6 +464,59 @@ func _test_bytecode_dialogue_directory() -> void:
 		_check(restored.entries[1].speaker_override_string_index_plus_one == 3, "Expected optional speaker index encoding.")
 		_check(restored.entries[1].instruction_offset == 12 and restored.entries[1].instruction_length == 8, "Expected instruction range metadata.")
 
+
+
+func _test_bytecode_instruction_round_trip() -> void:
+	var table := GDCBytecodeStringTable.new()
+	var writer := GDCBytecodeInstructionWriter.new()
+	var bytes := PackedByteArray()
+	var instructions: Array[GDCBytecodeInstruction] = [
+		GDCBytecodeSayInstruction.new("Hello", "Guide"),
+		GDCBytecodeSetSpeakerInstruction.new("Player"),
+		GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.SECONDS, 1.5),
+		GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.FRAMES, 0.0, 45),
+		GDCBytecodeWaitInstruction.new(GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES, 0.0, 30),
+		GDCBytecodeChoiceInstruction.new([
+			GDCBytecodeChoiceOption.new("Continue", [
+				GDCBytecodeSayInstruction.new("Nested"),
+				GDCBytecodeEventInstruction.new("selected")
+			])
+		]),
+		GDCBytecodeEventInstruction.new("door_opened"),
+		GDCBytecodeSwitchInstruction.new("next"),
+		GDCBytecodeEndInstruction.new()
+	]
+	var auto_say: GDCBytecodeSayInstruction = instructions[0]
+	auto_say.has_auto_advance = true
+	auto_say.auto_advance_seconds = 2.5
+	for instruction in instructions:
+		bytes.append_array(writer.write(instruction, table))
+
+	var result := GDCBytecodeInstructionReader.new().read(bytes, table)
+	_check(result.success, "Expected all bytecode instruction types to round-trip.")
+	if not result.success:
+		return
+	_check(result.instructions.size() == instructions.size(), "Expected every bytecode instruction to be restored.")
+	var restored_say: GDCBytecodeSayInstruction = result.instructions[0]
+	_check(restored_say.text == "Hello" and restored_say.speaker_override == "Guide", "Expected Say fields to round-trip.")
+	_check(restored_say.has_auto_advance and is_equal_approx(restored_say.auto_advance_seconds, 2.5), "Expected Say auto-advance to round-trip.")
+	_check(result.instructions[3].frames == 45, "Expected process-frame wait to round-trip.")
+	_check(result.instructions[4].unit == GDCBytecodeWaitInstruction.Unit.PHYSICS_FRAMES, "Expected physics-frame wait to round-trip.")
+	var restored_choice: GDCBytecodeChoiceInstruction = result.instructions[5]
+	_check(restored_choice.options[0].instructions[0] is GDCBytecodeSayInstruction, "Expected nested Say instruction to round-trip.")
+	_check((restored_choice.options[0].instructions[1] as GDCBytecodeEventInstruction).identifier == "selected", "Expected nested Event instruction to round-trip.")
+	_check((result.instructions[7] as GDCBytecodeSwitchInstruction).dialogue_identifier == "next", "Expected Switch target to round-trip.")
+	_check(result.instructions[8] is GDCBytecodeEndInstruction, "Expected End instruction to round-trip.")
+
+
+func _test_bytecode_instruction_reader_rejects_invalid_data() -> void:
+	var table := GDCBytecodeStringTable.new()
+	table.add(GDCBytecodeStringTable.DIALOGUE_TEXT, "Hello")
+	var reader := GDCBytecodeInstructionReader.new()
+	_check(not reader.read(PackedByteArray([0xFF]), table).success, "Expected unknown opcodes to be rejected.")
+	_check(not reader.read(PackedByteArray([0x03, 0x03]), table).success, "Expected unknown wait units to be rejected.")
+	_check(not reader.read(PackedByteArray([0x01, 0x00]), table).success, "Expected truncated Say instructions to be rejected.")
+	_check(not reader.read(PackedByteArray([0x04, 0x01, 0x00, 0x01, 0x00]), table).success, "Expected End inside a Choice option to be rejected.")
 
 func _test_parent_and_speaker_tokens() -> void:
 	var tokens := LexerScript.new().tokenize("extends First, Second\ndialogue greeting as Narrator:")
