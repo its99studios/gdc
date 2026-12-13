@@ -974,17 +974,14 @@ public sealed class GDCInterpreterTests
         string projectRoot = ProjectSettings.GlobalizePath("res://");
         string fixtureDirectoryName = $"gdc_project_integration_{Guid.NewGuid():N}";
         string fixtureDirectory = Path.Combine(projectRoot, fixtureDirectoryName);
-        string relativeSourcePath = Path.Combine("Characters", "Player.gdc2");
-        string sourcePath = Path.Combine(fixtureDirectory, relativeSourcePath);
-        string relativeBytecodePath = Path.Combine(
-            fixtureDirectoryName,
-            "Characters",
-            "Player.gdcb");
+        string sourcePath = Path.Combine(fixtureDirectory, "Characters", "Player.gdc2");
         string bytecodePath = Path.Combine(
             projectRoot,
             ".godot",
             "gdc",
-            relativeBytecodePath);
+            fixtureDirectoryName,
+            "Characters",
+            "Player.gdcb");
 
         GDC.ClearCache();
 
@@ -996,7 +993,10 @@ public sealed class GDCInterpreterTests
                 """
 character Player
 dialogue intro:
-	say "Compiled and loaded successfully."
+	choice:
+		"Finish":
+			end
+			say "This must never execute."
 	end
 """);
 
@@ -1014,30 +1014,27 @@ dialogue intro:
             AssertThat(loadResult.bytecodeFile).IsNotNull();
 
             GDCInterpreter interpreter = new();
-            string? lineText = null;
+            List<string> choices = [];
+            List<string> lines = [];
             string? finishedIdentifier = null;
 
             interpreter.Connect(
+                GDCInterpreter.SignalName.ChoiceRequested,
+                Callable.From<global::Godot.Collections.Array<string>>(
+                    values => choices.AddRange(values)));
+            interpreter.Connect(
                 GDCInterpreter.SignalName.DialogueLineRequested,
                 Callable.From<string, string, bool, double>(
-                    (text, _, _, _) => lineText = text));
+                    (text, _, _, _) => lines.Add(text)));
             interpreter.Connect(
                 GDCInterpreter.SignalName.DialogueFinished,
                 Callable.From<string>(identifier => finishedIdentifier = identifier));
 
-            string advanceAction = $"gdc_test_advance_{Guid.NewGuid():N}";
-            InputMap.AddAction(advanceAction);
-            interpreter.SetAdvanceInput(advanceAction);
-
             interpreter.Start(loadResult.bytecodeFile, "intro");
 
-            AssertThat(lineText).IsEqual("Compiled and loaded successfully.");
-
-            Input.ActionPress(advanceAction);
-            interpreter._Process(0);
-            Input.ActionRelease(advanceAction);
-            InputMap.EraseAction(advanceAction);
-
+            AssertThat(choices).ContainsExactly("Finish");
+            interpreter.SelectChoice(0);
+            AssertThat(lines).IsEmpty();
             AssertThat(finishedIdentifier).IsEqual("intro");
 
             interpreter.Free();

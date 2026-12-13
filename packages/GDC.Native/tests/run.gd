@@ -1109,7 +1109,10 @@ func _test_project_compile_load_and_interpret_end_to_end() -> void:
 	var source := FileAccess.open(source_path, FileAccess.WRITE)
 	source.store_string("""character Player
 dialogue intro:
-	say "Compiled, loaded, and executed."
+	choice:
+		"Finish":
+			end
+			 say "This must never execute."
 	end
 """)
 	source.close()
@@ -1123,8 +1126,12 @@ dialogue intro:
 	_check(loaded.is_valid(), "Expected GDC.load to load the compiled source path.")
 	if loaded.is_valid():
 		var interpreter = InterpreterScript.new()
+		var choices: Array[String] = []
 		var lines: Array[String] = []
 		var finished: Array[String] = []
+		interpreter.choice_requested.connect(func(options: Array[String]) -> void:
+			choices.append_array(options)
+		)
 		interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
 			lines.append(text)
 		)
@@ -1132,9 +1139,10 @@ dialogue intro:
 			finished.append(identifier)
 		)
 		interpreter.start(loaded.bytecode_file, "intro")
-		_check(lines == ["Compiled, loaded, and executed."], "Expected interpreter to emit the compiled dialogue line.")
-		interpreter.advance()
-		_check(finished == ["intro"], "Expected interpreter to finish the loaded dialogue.")
+		_check(choices == ["Finish"], "Expected the serialized choice to be available after loading.")
+		interpreter.select_choice(0)
+		_check(lines.is_empty(), "Expected nested End to prevent later option instructions from executing.")
+		_check(finished == ["intro"], "Expected nested End to finish the loaded dialogue.")
 		interpreter.free()
 
 	GDC.clear_cache()
