@@ -21,6 +21,9 @@ func _initialize() -> void:
 	_test_bytecode_lowering_frame_autoadvance_and_choices()
 	_test_bytecode_lowering_float32_overflow()
 	_test_bytecode_lowering_end_inside_choice()
+	_test_bytecode_leb128()
+	_test_bytecode_string_table()
+	_test_bytecode_file_and_compatibility()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -367,6 +370,54 @@ func _test_bytecode_lowering_end_inside_choice() -> void:
 	if result.is_valid():
 		var choice: GDCBytecodeChoiceInstruction = result.dialogues[0].instructions[0]
 		_check(choice.options[0].instructions[0] is GDCBytecodeEndInstruction, "Expected nested end instruction lowering.")
+
+
+
+func _test_bytecode_leb128() -> void:
+	var values := [0, 1, 127, 128, 300, 16383, 16384, 9223372036854775807]
+	for value in values:
+		var encoded := GDCLEB128.encode_unsigned(value)
+		var decoded := GDCLEB128.decode_unsigned(encoded)
+		_check(decoded.success, "Expected LEB128 value %s to decode." % value)
+		if decoded.success:
+			_check(decoded.value == value, "Expected LEB128 to round-trip %s." % value)
+			_check(decoded.offset == encoded.size(), "Expected LEB128 decoder to report the consumed byte count.")
+
+	var non_canonical := GDCLEB128.decode_unsigned(PackedByteArray([0x80, 0x00]))
+	_check(not non_canonical.success, "Expected non-canonical LEB128 to be rejected.")
+	var truncated := GDCLEB128.decode_unsigned(PackedByteArray([0x80]))
+	_check(not truncated.success, "Expected truncated LEB128 to be rejected.")
+
+
+func _test_bytecode_string_table() -> void:
+	var table := GDCBytecodeStringTable.new()
+	var hello_index := table.add(GDCBytecodeStringTable.DIALOGUE_TEXT, "Hello")
+	var character_index := table.add(GDCBytecodeStringTable.CHARACTER_NAME, "Player")
+	var duplicate_index := table.add(GDCBytecodeStringTable.DIALOGUE_TEXT, "Hello")
+	var same_text_other_type := table.add(GDCBytecodeStringTable.CHARACTER_NAME, "Hello")
+	_check(hello_index == 0 and character_index == 1, "Expected string table entries to receive sequential indices.")
+	_check(duplicate_index == hello_index, "Expected duplicate typed strings to reuse their index.")
+	_check(same_text_other_type != hello_index, "Expected identical text with different types to use separate entries.")
+
+	var bytes := table.serialize()
+	var decoded := GDCBytecodeStringTable.deserialize(bytes)
+	_check(decoded.success, "Expected serialized string table to deserialize.")
+	if decoded.success:
+		var restored: GDCBytecodeStringTable = decoded.string_table
+		_check(restored.count == 3, "Expected all unique typed strings to be restored.")
+		_check(restored.get_string(0) == "Hello", "Expected UTF-8 string content to survive round-trip.")
+		_check(restored.get_string(1) == "Player", "Expected character name to survive round-trip.")
+		_check(restored.get_string_type(1) == GDCBytecodeStringTable.CHARACTER_NAME, "Expected string type metadata to survive round-trip.")
+		_check(decoded.offset == bytes.size(), "Expected string table deserializer to report the end offset.")
+
+
+func _test_bytecode_file_and_compatibility() -> void:
+	var dialogue := GDCBytecodeDialogue.new([GDCBytecodeEndInstruction.new()], "start")
+	var file := GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [dialogue], ["Base"])
+	_check(file.bytecode_version == GDCBytecodeVersion.CURRENT, "Expected bytecode file version.")
+	_check(file.character_name == "Player" and file.parents == ["Base"], "Expected bytecode file metadata.")
+	_check(GDCBytecodeCompatibility.is_supported(GDCBytecodeVersion.CURRENT), "Expected current bytecode version to be supported.")
+	_check(not GDCBytecodeCompatibility.is_supported(GDCBytecodeVersion.CURRENT + 1), "Expected unknown bytecode versions to be rejected.")
 
 
 func _test_parent_and_speaker_tokens() -> void:
