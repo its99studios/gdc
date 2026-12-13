@@ -25,4 +25,12 @@
     <ProjectReference Include="../packages/GDC.Mono/GDC.Mono.csproj" />
   </ItemGroup>
 
+  <!-- Godot writes generated C# files under .godot/mono/temp/obj.
+       Remove them after SDK source discovery and immediately before compilation. -->
+  <Target Name="ExcludeGodotIntermediateSources" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Compile Remove="$(MSBuildProjectDirectory)/.godot/mono/temp/obj/**/*.cs" />
+    </ItemGroup>
+  </Target>
+
 </Project>
