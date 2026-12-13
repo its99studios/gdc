@@ -3,14 +3,21 @@ extends SceneTree
 const WARMUP_ITERATIONS := 10
 const MEASURED_ITERATIONS := 30
 const WORKLOADS := [
-	{"name": "small", "events": 10},
-	{"name": "medium", "events": 1000},
-	{"name": "large", "events": 10000}
+	{"name": "events_small", "kind": "events", "count": 10},
+	{"name": "events_medium", "kind": "events", "count": 1000},
+	{"name": "events_large", "kind": "events", "count": 10000},
+	{"name": "choices_small", "kind": "choices", "count": 10},
+	{"name": "choices_medium", "kind": "choices", "count": 100},
+	{"name": "choices_large", "kind": "choices", "count": 1000},
+	{"name": "switches_small", "kind": "switches", "count": 10},
+	{"name": "switches_medium", "kind": "switches", "count": 100},
+	{"name": "switches_large", "kind": "switches", "count": 1000}
 ]
 const CSV_HEADER := "runtime,workload,phase,iterations,mean_us,median_us,min_us,max_us,stddev_us,p95_us,p99_us,throughput_ops_sec,operations,checksum,managed_allocated_bytes_mean"
 
 var _csv := PackedStringArray([CSV_HEADER])
 var _raw_csv := PackedStringArray(["runtime,workload,phase,iteration,elapsed_us,operations,checksum"])
+var _failed := false
 
 
 func _initialize() -> void:
@@ -19,7 +26,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	for workload in WORKLOADS:
-		var source := _build_source(workload.events)
+		var source := _build_source(workload.kind, workload.count)
 		var compiler := GDCCompiler.new()
 		var compilation = compiler.compile(source)
 		if not compilation.is_valid():
@@ -35,6 +42,9 @@ func _run() -> void:
 			quit(1)
 			return
 
+		var expected_dialogues := workload.count + 1 if workload.kind == "switches" else 1
+		var expected_events := workload.count if workload.kind != "switches" else workload.count + 1
+		var operations := workload.count
 		_record_phase(workload.name, "compile", func():
 			var result = compiler.compile(source)
 			return result.is_valid() and result.bytecode == bytecode
@@ -42,21 +52,28 @@ func _run() -> void:
 
 		_record_phase(workload.name, "bytecode_read", func():
 			var result = reader.read(bytecode)
-			return result.is_valid() and result.file.dialogues.size() == 1
-		, 1, bytecode.size())
+			return result.is_valid() and result.file.dialogues.size() == expected_dialogues
+		, expected_dialogues, bytecode.size())
 
 		_record_phase(workload.name, "runtime", func():
 			var interpreter := GDCInterpreter.new()
 			root.add_child(interpreter)
 			var event_count := [0]
+			var choice_count := [0]
 			var finished := [false]
 			interpreter.event_requested.connect(func(_identifier: String): event_count[0] += 1)
+			interpreter.choice_requested.connect(func(_options: Array):
+				choice_count[0] += 1
+				interpreter.select_choice(0)
+			)
 			interpreter.dialogue_finished.connect(func(_identifier: String): finished[0] = true)
 			interpreter.start(read_result.file, "main")
-			var valid := finished[0] and event_count[0] == workload.events
+			var valid := finished[0] and event_count[0] == expected_events
+			if workload.kind == "choices":
+				valid = valid and choice_count[0] == workload.count
 			interpreter.free()
 			return valid
-		, workload.events, workload.events)
+		, operations, expected_events)
 
 	var output_path := "user://gdc_native_benchmark.csv"
 	var file := FileAccess.open(output_path, FileAccess.WRITE)
@@ -76,15 +93,37 @@ func _run() -> void:
 	raw_file.close()
 	print("GDC.Native raw benchmark results: %s" % ProjectSettings.globalize_path(raw_output_path))
 	print("GDC.Native benchmark results: %s" % ProjectSettings.globalize_path(output_path))
-	quit(0)
+	quit(1 if _failed else 0)
 
 
-func _build_source(event_count: int) -> String:
-	var lines := PackedStringArray(["character Benchmark", "dialogue main:"])
-	for index in range(event_count):
-		lines.append("\tevent event_%d" % index)
-	lines.append("\tend")
-	return "\n".join(lines) + "\n"
+func _build_source(kind: String, count: int) -> String:
+	match kind:
+		"choices":
+			var lines := PackedStringArray(["character Benchmark", "dialogue main:"])
+			for index in range(count):
+				lines.append("\tchoice:")
+				lines.append("\t\t\"Continue\":")
+				lines.append("\t\t\tevent selected_%d" % index)
+				lines.append("\tend")
+			lines.append("\tend")
+			return "\n".join(lines) + "\n"
+		"switches":
+			var lines := PackedStringArray(["character Benchmark"])
+			for index in range(count + 1):
+				var identifier := "main" if index == 0 else "switch_%d" % index
+				lines.append("dialogue %s:" % identifier)
+				lines.append("\tevent event_%d" % index)
+				if index < count:
+					lines.append("\tswitch switch_%d" % (index + 1))
+				else:
+					lines.append("\tend")
+			return "\n".join(lines) + "\n"
+		_:
+			var lines := PackedStringArray(["character Benchmark", "dialogue main:"])
+			for index in range(count):
+				lines.append("\tevent event_%d" % index)
+			lines.append("\tend")
+			return "\n".join(lines) + "\n"
 
 
 func _record_phase(
@@ -98,7 +137,7 @@ func _record_phase(
 	for index in range(WARMUP_ITERATIONS):
 		if not operation.call():
 			push_error("Benchmark warm-up correctness check failed: %s / %s" % [workload, phase])
-			quit(1)
+			_failed = true
 			return
 
 	for index in range(MEASURED_ITERATIONS):
@@ -107,7 +146,7 @@ func _record_phase(
 		var elapsed := float(Time.get_ticks_usec() - start)
 		if not valid:
 			push_error("Benchmark correctness check failed: %s / %s" % [workload, phase])
-			quit(1)
+			_failed = true
 			return
 		samples.append(elapsed)
 		_raw_csv.append("GDC.Native,%s,%s,%d,%.3f,%d,%d" % [workload, phase, index + 1, elapsed, operations, checksum])
