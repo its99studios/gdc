@@ -58,6 +58,26 @@ public sealed class GDCParserTests
 	}
 
 	[Fact]
+	public void ParsesUnsuffixedWaitAsSecondsAndLowersItAsSeconds()
+	{
+		GDCParseResult result = new GDCParser().Parse(
+			"character Player\\ndialogue greeting:\\n\\twait 2.5\\n\\tend\\n");
+
+		Assert.True(result.is_valid, string.Join(Environment.NewLine, result.diagnostics.Select(d => d.message)));
+		GDCWaitSyntax wait = Assert.IsType<GDCWaitSyntax>(result.file!.dialogues[0].instructions[0]);
+		Assert.Equal(GDCWaitUnitSyntax.SECONDS, wait.unit);
+		Assert.Equal(2.5, wait.duration);
+
+		GDCBytecodeLoweringResult lowering = new GDCBytecodeLowerer().Lower(result.file);
+
+		Assert.True(lowering.is_valid, string.Join(Environment.NewLine, lowering.diagnostics.Select(d => d.message)));
+		GDCWaitInstruction bytecodeWait = Assert.IsType<GDCWaitInstruction>(
+			Assert.Single(lowering.dialogues[0].instructions));
+		Assert.Equal(GDCWaitUnit.Seconds, bytecodeWait.unit);
+		Assert.Equal(2.5f, bytecodeWait.seconds);
+	}
+
+	[Fact]
 	public void ParsesSpeakerPrefixedSay()
 	{
 		GDCParseResult result = new GDCParser().Parse(
