@@ -173,10 +173,14 @@ public class GDCInstructionReaderTests
 	}
 
 	[Fact]
-	public void Read_RejectsEndInsideChoiceOption()
+	public void Read_EndInsideChoiceOption_RestoresEnd()
 	{
-		Assert.Throws<InvalidDataException>(() =>
-			Read([0x04, 0x01, 0x00, 0x01, 0x00], [(GDCStringTable.DIALOGUE_TEXT, "Option")]));
+		IReadOnlyList<GDCInstruction> instructions = Read(
+			[0x04, 0x01, 0x00, 0x01, 0x00],
+			[(GDCStringTable.DIALOGUE_TEXT, "Option")]);
+
+		GDCChoiceInstruction choice = Assert.IsType<GDCChoiceInstruction>(Assert.Single(instructions));
+		Assert.IsType<GDCEndInstruction>(Assert.Single(choice.options[0].instructions));
 	}
 
 	[Fact]
@@ -250,11 +254,15 @@ public class GDCInstructionReaderTests
 	}
 
 	[Fact]
-	public void Read_RejectsNestedEndInsideChoice()
+	public void Read_NestedEndInsideChoice_RestoresEnd()
 	{
-		Assert.Throws<InvalidDataException>(() => Read(
+		IReadOnlyList<GDCInstruction> instructions = Read(
 			[0x04, 0x01, 0x00, 0x01, 0x04, 0x01, 0x01, 0x01, 0x00],
-			[(GDCStringTable.DIALOGUE_TEXT, "Outer"), (GDCStringTable.DIALOGUE_TEXT, "Inner")]));
+			[(GDCStringTable.DIALOGUE_TEXT, "Outer"), (GDCStringTable.DIALOGUE_TEXT, "Inner")]);
+
+		GDCChoiceInstruction outerChoice = Assert.IsType<GDCChoiceInstruction>(Assert.Single(instructions));
+		GDCChoiceInstruction innerChoice = Assert.IsType<GDCChoiceInstruction>(Assert.Single(outerChoice.options[0].instructions));
+		Assert.IsType<GDCEndInstruction>(Assert.Single(innerChoice.options[0].instructions));
 	}
 
 	[Fact]
