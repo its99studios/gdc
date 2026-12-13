@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_autoadvance_units()
 	_test_speaker_prefixed_say()
 	_test_nested_choices_and_multiple_parents()
+	_test_empty_dialogue_speaker_override()
 	_test_end_inside_choice_option()
 	_test_parser_errors_and_recovery()
 	_test_malformed_choice_option_recovery()
@@ -220,6 +221,14 @@ dialogue greeting as Narrator:
 	if choice.options.size() == 2:
 		_check(choice.options[0].instructions[0] is GDCEventInstruction, "Expected the first option's event.")
 		_check(choice.options[1].instructions[0] is GDCSayInstruction, "Expected the second option's say.")
+
+
+func _test_empty_dialogue_speaker_override() -> void:
+	var empty_override := _parse("character Player\ndialogue greeting as \"\":\n\tend\n")
+	_check(not empty_override.is_valid(), "Expected an empty dialogue speaker override to be rejected.")
+
+	var whitespace_override := _parse("character Player\ndialogue greeting as \"   \":\n\tend\n")
+	_check(not whitespace_override.is_valid(), "Expected a whitespace-only dialogue speaker override to be rejected.")
 
 
 func _test_end_inside_choice_option() -> void:

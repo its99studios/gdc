@@ -85,7 +85,11 @@ func _parse_dialogue() -> GDCDialogue:
 	var speaker_override := ""
 	if _match_keyword("as"):
 		if _check(GDCToken.Type.STRING):
-			speaker_override = str(_advance().value)
+			var speaker_value := str(_advance().value)
+			if speaker_value.strip_edges().is_empty():
+				_error("A dialogue speaker override cannot be empty.")
+			else:
+				speaker_override = speaker_value
 		else:
 			speaker_override = _consume_identifier("Expected a speaker name after 'as'.")
 
