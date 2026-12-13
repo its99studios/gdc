@@ -7,63 +7,64 @@ on:
   release:
     types:
       - published
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Git tag to package and publish
-        required: true
-        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: gdc-release-${{ github.event_name == 'push' && 'latest' || github.event.release.tag_name || inputs.tag }}
+  group: gdc-release-${{ github.event_name == 'push' && 'latest' || github.event.release.tag_name }}
   cancel-in-progress: true
 
 jobs:
-  publish:
-    name: Package and Publish Release
+  prepare:
+    name: Resolve Release Tag
     if: ${{ !contains(github.ref, 'no-cd') }}
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.value }}
 
     steps:
-      - name: Determine whether to publish
-        id: release
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || github.event.release.tag_name }}
+          fetch-depth: 0
+
+      - name: Check development build setting
+        if: github.event_name == 'push'
+        id: devbuild
         shell: bash
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
-            DEVBUILD=$(tr -d '[:space:]' < DEVBUILD)
+          DEVBUILD=$(tr -d '[:space:]' < DEVBUILD)
 
-            if [[ "$DEVBUILD" == "true" ]]; then
-              echo "publish=true" >> "$GITHUB_OUTPUT"
-              echo "Development build enabled."
-            elif [[ "$DEVBUILD" == "false" ]]; then
-              echo "publish=false" >> "$GITHUB_OUTPUT"
-              echo "Development build disabled. Skipping release."
-            else
-              echo "Invalid DEVBUILD value: '$DEVBUILD'"
-              exit 1
-            fi
+          if [[ "$DEVBUILD" == "true" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$DEVBUILD" == "false" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Development build disabled. Skipping release."
           else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "Invalid DEVBUILD value: '$DEVBUILD'" >&2
+            exit 1
           fi
 
-      - name: Resolve release tag
-        if: steps.release.outputs.publish == 'true'
+      - name: Resolve and publish tag
         id: tag
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-          INPUT_TAG: ${{ inputs.tag }}
+          DEVBUILD: ${{ steps.devbuild.outputs.enabled }}
         run: |
           if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$DEVBUILD" != "true" ]]; then
+              exit 0
+            fi
+
             TAG="latest"
-          elif [[ "$EVENT_NAME" == "release" ]]; then
-            TAG="$RELEASE_TAG"
+            git tag --force "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG" --force
           else
-            TAG="$INPUT_TAG"
+            TAG="$RELEASE_TAG"
           fi
 
           if [[ -z "$TAG" ]]; then
@@ -73,50 +74,12 @@ jobs:
 
           echo "value=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout tag
-        if: steps.release.outputs.publish == 'true'
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event_name == 'push' && github.sha || steps.tag.outputs.value }}
-          fetch-depth: 0
-
-      - name: Update latest tag
-        if: github.event_name == 'push' && steps.release.outputs.publish == 'true'
-        run: |
-          git tag --force latest "$GITHUB_SHA"
-          git push origin refs/tags/latest --force
-
-      - name: Package release
-        if: steps.release.outputs.publish == 'true'
-        run: |
-          chmod +x scripts/package.sh
-          ./scripts/package.sh "${{ steps.tag.outputs.value }}"
-
-      - name: Delete previous GDC Latest release
-        if: github.event_name == 'push' && steps.release.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view latest >/dev/null 2>&1; then
-            gh release delete latest --yes
-            echo "Deleted previous GDC Latest release."
-          fi
-
-      - name: Publish release assets
-        if: steps.release.outputs.publish == 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.tag.outputs.value }}
-          name: ${{ steps.tag.outputs.value == 'latest' && 'GDC Latest' || format('GDC {0}', steps.tag.outputs.value) }}
-          body: |
-            Packages built from the exact source tree at tag `${{ steps.tag.outputs.value }}`.
-
-            - `GDC.Native.zip`: Godot GDScript implementation and editor plugin.
-            - `GDC.Mono.zip`: Godot .NET implementation.
-          files: |
-            dist/GDC.Native.zip
-            dist/GDC.Mono.zip
-          prerelease: ${{ steps.tag.outputs.value == 'latest' }}
-          make_latest: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  package:
+    name: Package and Publish
+    needs: prepare
+    if: ${{ needs.prepare.outputs.tag != '' }}
+    uses: ./.github/workflows/package.yaml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+    permissions:
+      contents: write
