@@ -31,6 +31,18 @@ func _run() -> void:
 		var compilation = compiler.compile(source)
 		if not compilation.is_valid():
 			push_error("Benchmark fixture failed to compile: %s" % workload.name)
+			for diagnostic in compilation.diagnostics:
+				push_error(
+					"  [%s/%s] line %d, column %d: %s"
+					% [
+						GDCCompilationStage.Stage.keys()[diagnostic.stage],
+						diagnostic.code,
+						diagnostic.location.line,
+						diagnostic.location.column,
+						diagnostic.message
+					]
+				)
+			print("Failed fixture source:\n%s" % source)
 			quit(1)
 			return
 
@@ -45,7 +57,11 @@ func _run() -> void:
 		var workload_count: int = int(workload.count)
 		var workload_kind: String = str(workload.kind)
 		var expected_dialogues: int = workload_count + 1 if workload_kind == "switches" else 1
-		var expected_events: int = workload_count if workload_kind != "switches" else workload_count + 1
+		var expected_events: int = (
+			1 if workload_kind == "choices"
+			else workload_count + 1 if workload_kind == "switches"
+			else workload_count
+		)
 		var operations: int = workload_count
 		_record_phase(workload.name, "compile", func():
 			var result = compiler.compile(source)
@@ -72,7 +88,7 @@ func _run() -> void:
 			interpreter.start(read_result.file, "main")
 			var valid: bool = bool(finished[0]) and int(event_count[0]) == expected_events
 			if workload.kind == "choices":
-				valid = valid and choice_count[0] == workload.count
+				valid = valid and choice_count[0] == 1
 			interpreter.free()
 			return valid
 		, operations, expected_events)
@@ -102,9 +118,9 @@ func _build_source(kind: String, count: int) -> String:
 	match kind:
 		"choices":
 			var choice_lines := PackedStringArray(["character Benchmark", "dialogue main:"])
+			choice_lines.append("\tchoice:")
 			for index in range(count):
-				choice_lines.append("\tchoice:")
-				choice_lines.append("\t\t\"Continue\":")
+				choice_lines.append("\t\t\"Continue %d\":" % index)
 				choice_lines.append("\t\t\tevent selected_%d" % index)
 			choice_lines.append("\tend")
 			return "\n".join(choice_lines) + "\n"
