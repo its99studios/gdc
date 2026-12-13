@@ -342,6 +342,36 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void Say_WithSpeakerOverride_DoesNotChangePersistentSpeaker()
+    {
+        GDCInterpreter interpreter = new();
+        List<string> speakers = [];
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>(
+                (_, speaker, _, _) => speakers.Add(speaker)));
+
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCSetSpeakerInstruction("PersistentSpeaker"),
+                new GDCSayInstruction("One-line override.", "TemporarySpeaker"),
+                new GDCSayInstruction("Back to the persistent speaker.")),
+            "intro");
+
+        AssertThat(speakers).ContainsExactly("TemporarySpeaker");
+
+        interpreter.Advance();
+
+        AssertThat(speakers).ContainsExactly(
+            "TemporarySpeaker",
+            "PersistentSpeaker");
+
+        interpreter.Free();
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void Event_BeforeSay_EmitsEventAndContinuesExecution()
     {
         GDCInterpreter interpreter = new();

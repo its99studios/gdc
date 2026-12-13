@@ -273,13 +273,14 @@ public partial class GDCInterpreter : Node
         switch (instruction)
         {
             case GDCSayInstruction say:
-                if (!string.IsNullOrEmpty(say.speaker_override))
-                    _state.currentSpeaker = say.speaker_override;
+                string speaker = string.IsNullOrEmpty(say.speaker_override)
+                    ? _state.currentSpeaker
+                    : say.speaker_override;
 
                 EmitSignal(
                     SignalName.DialogueLineRequested,
                     say.text,
-                    _state.currentSpeaker,
+                    speaker,
                     say.has_auto_advance,
                     say.has_auto_advance && say.auto_advance_unit == GDCWaitUnit.Seconds
                         ? say.auto_advance_seconds
