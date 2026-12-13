@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.tag.outputs.value }}
+      release_name: ${{ steps.tag.outputs.release_name }}
 
     steps:
       - name: Checkout source
@@ -53,6 +54,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_NAME: ${{ github.event.release.name }}
           DEVBUILD: ${{ steps.devbuild.outputs.enabled }}
         run: |
           if [[ "$EVENT_NAME" == "push" ]]; then
@@ -61,6 +63,7 @@ jobs:
             fi
 
             TAG="latest"
+            RELEASE_NAME="GDC Latest"
             git tag --force "$TAG" "$GITHUB_SHA"
             git push origin "refs/tags/$TAG" --force
           else
@@ -73,6 +76,7 @@ jobs:
           fi
 
           echo "value=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
 
   package:
     name: Package and Publish
@@ -81,5 +85,6 @@ jobs:
     uses: ./.github/workflows/package.yaml
     with:
       tag: ${{ needs.prepare.outputs.tag }}
+      release_name: ${{ needs.prepare.outputs.release_name }}
     permissions:
       contents: write
