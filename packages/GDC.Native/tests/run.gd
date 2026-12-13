@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_test_interpreter_wait_modes_and_auto_advance()
 	_test_interpreter_choices_switch_and_end()
 	_test_interpreter_input_pause_and_stop()
+	_test_interpreter_invalid_pause_duration()
 	_test_runtime_loader_path_and_uid()
 	_test_runtime_loader_cache_and_static_api()
 	_test_project_compile_load_and_interpret_end_to_end()
@@ -1088,6 +1089,43 @@ func _test_interpreter_input_pause_and_stop() -> void:
 	interpreter.free()
 	InputMap.erase_action(action)
 
+
+
+func _test_interpreter_invalid_pause_duration() -> void:
+	var action := "gdc_native_interpreter_invalid_pause"
+	if InputMap.has_action(action):
+		InputMap.erase_action(action)
+	InputMap.add_action(action)
+
+	var interpreter = InterpreterScript.new()
+	var lines: Array[String] = []
+	var errors: Array[String] = []
+	interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+		lines.append(text)
+	)
+	interpreter.execution_error.connect(func(message: String) -> void:
+		errors.append(message)
+	)
+	interpreter.set_advance_input(action)
+	interpreter.start(
+		GDCBytecodeFile.new(GDCBytecodeVersion.CURRENT, "Player", [
+			GDCBytecodeDialogue.new([
+				GDCBytecodeSayInstruction.new("First"),
+				GDCBytecodeSayInstruction.new("Second")
+			], "intro")
+		]),
+		"intro"
+	)
+	interpreter.pause(-1.0)
+	_check(errors == ["Pause duration must be finite and nonnegative."], "Expected invalid pause duration to emit an execution error.")
+	_check(lines == ["First"], "Expected invalid pause duration to leave the current dialogue state unchanged.")
+	Input.action_press(action)
+	interpreter._process(0.0)
+	Input.action_release(action)
+	_check(lines == ["First", "Second"], "Expected the dialogue to remain advanceable after an invalid pause request.")
+
+	interpreter.free()
+	InputMap.erase_action(action)
 
 
 func _test_runtime_loader_path_and_uid() -> void:

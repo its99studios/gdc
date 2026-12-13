@@ -705,6 +705,48 @@ public sealed class GDCInterpreterTests
 
     [TestCase]
     [RequireGodotRuntime]
+    public void Pause_WithInvalidDuration_EmitsErrorAndKeepsDialogueActive()
+    {
+        const string action = "gdc_test_invalid_pause_input";
+        if (InputMap.HasAction(action))
+            InputMap.EraseAction(action);
+        InputMap.AddAction(action);
+
+        GDCInterpreter interpreter = new();
+        List<string> lines = [];
+        string? errorMessage = null;
+
+        interpreter.Connect(
+            GDCInterpreter.SignalName.DialogueLineRequested,
+            Callable.From<string, string, bool, double>((text, _, _, _) => lines.Add(text)));
+        interpreter.Connect(
+            GDCInterpreter.SignalName.ExecutionError,
+            Callable.From<string>(message => errorMessage = message));
+
+        interpreter.SetAdvanceInput(action);
+        interpreter.Start(
+            CreateFileWithInstructions(
+                new GDCSayInstruction("First line."),
+                new GDCSayInstruction("Second line.")),
+            "intro");
+
+        interpreter.Pause(-1.0);
+
+        AssertThat(errorMessage).IsEqual("Pause duration must be finite and nonnegative.");
+        AssertThat(lines).ContainsExactly("First line.");
+
+        Input.ActionPress(action);
+        interpreter._Process(0);
+        Input.ActionRelease(action);
+
+        AssertThat(lines).ContainsExactly("First line.", "Second line.");
+
+        interpreter.Free();
+        InputMap.EraseAction(action);
+    }
+
+    [TestCase]
+    [RequireGodotRuntime]
     public void Pause_WithDuration_AutoResumes()
     {
         const string action = "gdc_test_timed_pause_input";

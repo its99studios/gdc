@@ -55,7 +55,10 @@ public partial class GDCInterpreter : Node
             return;
 
         if (!double.IsFinite(duration) || duration < 0)
-            throw new ArgumentOutOfRangeException(nameof(duration), "Pause duration must be finite and nonnegative.");
+        {
+            RecordError("Pause duration must be finite and nonnegative.");
+            return;
+        }
 
         _statusBeforePause = _state.status;
         _remainingPauseSeconds = duration;
