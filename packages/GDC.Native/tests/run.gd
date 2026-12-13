@@ -1112,7 +1112,7 @@ dialogue intro:
 	choice:
 		"Finish":
 			end
-			 say "This must never execute."
+			say "This must never execute."
 	end
 """)
 	source.close()
