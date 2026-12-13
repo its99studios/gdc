@@ -1119,8 +1119,18 @@ dialogue intro:
 
 	GDC.clear_cache()
 	var compilation := ProjectCompilerScript.new().compile(project_root)
-	_check(compilation.is_valid(), "Expected end-to-end project compilation to succeed.")
+	var compilation_errors := compilation.diagnostics.map(func(item: GDCProjectCompilationDiagnostic) -> String:
+		return "%s: %s" % [item.diagnostic.code, item.diagnostic.message]
+	)
+	var validation_errors := compilation.validation_diagnostics.map(func(item: GDCProjectValidationDiagnostic) -> String:
+		return "%s: %s" % [item.code, item.message]
+	)
+	_check(compilation.is_valid(), "Expected end-to-end project compilation to succeed. Compilation: %s. Validation: %s." % [compilation_errors, validation_errors])
 	_check(FileAccess.file_exists(output_path), "Expected project compiler to write the internal .gdcb file.")
+	if not compilation.is_valid() or not FileAccess.file_exists(output_path):
+		GDC.clear_cache()
+		_remove_temp_project(fixture_root)
+		return
 
 	var loaded := GDC.load(resource_path)
 	_check(loaded.is_valid(), "Expected GDC.load to load the compiled source path.")
