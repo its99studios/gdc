@@ -45,6 +45,7 @@ func _initialize() -> void:
 	_test_interpreter_input_pause_and_stop()
 	_test_runtime_loader_path_and_uid()
 	_test_runtime_loader_cache_and_static_api()
+	_test_project_compile_load_and_interpret_end_to_end()
 	_test_parent_and_speaker_tokens()
 	_test_frame_suffix_tokens()
 	_test_indentation()
@@ -1076,6 +1077,52 @@ func _test_runtime_loader_cache_and_static_api() -> void:
 	GDC.clear_cache()
 	var after_clear := GDC.load(resource_path)
 	_check(not after_clear.is_valid() and after_clear.diagnostic.code == "LOAD003", "Expected clearing the cache to require the bytecode file again.")
+
+	GDC.clear_cache()
+	_remove_temp_project(fixture_root)
+	if FileAccess.file_exists(output_path):
+		DirAccess.remove_absolute(output_path)
+
+
+
+func _test_project_compile_load_and_interpret_end_to_end() -> void:
+	var project_root := ProjectSettings.globalize_path("res://")
+	var fixture_name := "gdc_native_integration_%d" % Time.get_ticks_usec()
+	var fixture_root := project_root.path_join(fixture_name)
+	var source_path := fixture_root.path_join("Characters/Player.gdc2")
+	var output_path := project_root.path_join(".godot/gdc").path_join(fixture_name).path_join("Characters/Player.gdcb")
+	var resource_path := "res://%s/Characters/Player.gdc2" % fixture_name
+	DirAccess.make_dir_recursive_absolute(source_path.get_base_dir())
+	var source := FileAccess.open(source_path, FileAccess.WRITE)
+	source.store_string("""character Player
+dialogue intro:
+	say "Compiled, loaded, and executed."
+	end
+""")
+	source.close()
+
+	GDC.clear_cache()
+	var compilation := ProjectCompilerScript.new().compile(project_root)
+	_check(compilation.is_valid(), "Expected end-to-end project compilation to succeed.")
+	_check(FileAccess.file_exists(output_path), "Expected project compiler to write the internal .gdcb file.")
+
+	var loaded := GDC.load(resource_path)
+	_check(loaded.is_valid(), "Expected GDC.load to load the compiled source path.")
+	if loaded.is_valid():
+		var interpreter = InterpreterScript.new()
+		var lines: Array[String] = []
+		var finished: Array[String] = []
+		interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
+			lines.append(text)
+		)
+		interpreter.dialogue_finished.connect(func(identifier: String) -> void:
+			finished.append(identifier)
+		)
+		interpreter.start(loaded.bytecode_file, "intro")
+		_check(lines == ["Compiled, loaded, and executed."], "Expected interpreter to emit the compiled dialogue line.")
+		interpreter.advance()
+		_check(finished == ["intro"], "Expected interpreter to finish the loaded dialogue.")
+		interpreter.free()
 
 	GDC.clear_cache()
 	_remove_temp_project(fixture_root)
