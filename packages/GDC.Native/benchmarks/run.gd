@@ -132,8 +132,7 @@ func _build_source(kind: String, count: int) -> String:
 				switch_lines.append("\tevent event_%d" % index)
 				if index < count:
 					switch_lines.append("\tswitch switch_%d" % (index + 1))
-				else:
-					switch_lines.append("\tend")
+				switch_lines.append("\tend")
 			return "\n".join(switch_lines) + "\n"
 		_:
 			var event_lines := PackedStringArray(["character Benchmark", "dialogue main:"])
