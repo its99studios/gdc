@@ -4,6 +4,7 @@ extends SceneTree
 const LexerScript = preload("res://Language/GDCLexer.gd")
 const ParserScript = preload("res://Language/GDCParser.gd")
 const ProjectCompilerScript = preload("res://Project/GDCProjectCompiler.gd")
+const InterpreterScript = preload("res://Runtime/GDCInterpreter.gd")
 
 var _failures: int = 0
 
@@ -830,7 +831,7 @@ func _remove_temp_project(path: String) -> void:
 
 
 func _test_interpreter_basic_execution() -> void:
-	var interpreter := GDCInterpreter.new()
+	var interpreter := InterpreterScript.new()
 	var lines: Array[String] = []
 	var speakers: Array[String] = []
 	interpreter.dialogue_line_requested.connect(func(text: String, speaker: String, _auto: bool, _seconds: float) -> void:
@@ -853,7 +854,7 @@ func _test_interpreter_basic_execution() -> void:
 
 
 func _test_interpreter_wait_modes_and_auto_advance() -> void:
-	var interpreter := GDCInterpreter.new()
+	var interpreter := InterpreterScript.new()
 	var lines: Array[String] = []
 	interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
 		lines.append(text)
@@ -881,7 +882,7 @@ func _test_interpreter_wait_modes_and_auto_advance() -> void:
 	_check(lines == ["After seconds", "After frames"], "Expected process-frame wait to resume execution.")
 	interpreter.free()
 
-	var physics_interpreter := GDCInterpreter.new()
+	var physics_interpreter := InterpreterScript.new()
 	var physics_lines: Array[String] = []
 	physics_interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
 		physics_lines.append(text)
@@ -903,7 +904,7 @@ func _test_interpreter_wait_modes_and_auto_advance() -> void:
 
 
 func _test_interpreter_choices_switch_and_end() -> void:
-	var interpreter := GDCInterpreter.new()
+	var interpreter := InterpreterScript.new()
 	var lines: Array[String] = []
 	var events: Array[String] = []
 	var finished: Array[String] = []
@@ -938,7 +939,7 @@ func _test_interpreter_choices_switch_and_end() -> void:
 	_check(finished == ["intro"], "Expected nested End to finish the dialogue.")
 	interpreter.free()
 
-	var switch_interpreter := GDCInterpreter.new()
+	var switch_interpreter := InterpreterScript.new()
 	var switched_lines: Array[String] = []
 	switch_interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
 		switched_lines.append(text)
@@ -965,7 +966,7 @@ func _test_interpreter_input_pause_and_stop() -> void:
 		InputMap.erase_action(action)
 	InputMap.add_action(action)
 
-	var interpreter := GDCInterpreter.new()
+	var interpreter := InterpreterScript.new()
 	var lines: Array[String] = []
 	interpreter.dialogue_line_requested.connect(func(text: String, _speaker: String, _auto: bool, _seconds: float) -> void:
 		lines.append(text)
