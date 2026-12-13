@@ -17,6 +17,12 @@ func _initialize() -> void:
 	_test_frame_suffix_tokens()
 	_test_indentation()
 	_test_parser_v2_features()
+	_test_basic_dialogue_and_attached_autoadvance()
+	_test_autoadvance_units()
+	_test_speaker_prefixed_say()
+	_test_nested_choices_and_multiple_parents()
+	_test_end_inside_choice_option()
+	_test_parser_errors_and_recovery()
 
 	if _failures > 0:
 		push_error("GDC.Native tests failed: %d failure(s)." % _failures)
@@ -128,6 +134,133 @@ dialogue greeting as Narrator:
 	var wait: GDCWaitInstruction = dialogue.instructions[1]
 	_check(wait.duration == 30.0, "Expected the wait duration to be 30.")
 	_check(wait.unit == GDCWaitInstruction.Unit.PHYSICS_FRAMES, "Expected wait to use physics frames.")
+
+
+
+func _test_basic_dialogue_and_attached_autoadvance() -> void:
+	var source := """character Player
+
+dialogue greeting:
+	say "Hello!"
+	autoadvance 1.5
+	speaker Player
+	wait 3f
+	end
+"""
+	var result = _parse(source)
+	_check(result.is_valid(), "Expected a basic dialogue with attached autoadvance to parse.")
+	if not result.is_valid():
+		return
+
+	var dialogue: GDCDialogue = result.file.dialogues[0]
+	_check(dialogue.instructions.size() == 3, "Expected say, speaker, and wait instructions.")
+	if dialogue.instructions.size() != 3:
+		return
+
+	var say: GDCSayInstruction = dialogue.instructions[0]
+	_check(say.text == "Hello!", "Expected the dialogue line text.")
+	_check(say.has_auto_advance, "Expected autoadvance to attach to the preceding say.")
+	_check(say.auto_advance_seconds == 1.5, "Expected unsuffixed autoadvance to use seconds.")
+	_check(say.auto_advance_unit == GDCWaitInstruction.Unit.SECONDS, "Expected seconds as the default autoadvance unit.")
+	_check(dialogue.instructions[1] is GDCSetSpeakerInstruction, "Expected the speaker instruction.")
+	var wait: GDCWaitInstruction = dialogue.instructions[2]
+	_check(wait.duration == 3.0 and wait.unit == GDCWaitInstruction.Unit.FRAMES, "Expected the process-frame wait.")
+
+
+func _test_autoadvance_units() -> void:
+	var commands := [
+		{"source": "autoadvance 1.5", "unit": GDCWaitInstruction.Unit.SECONDS, "duration": 1.5},
+		{"source": "autoadvance 60f", "unit": GDCWaitInstruction.Unit.FRAMES, "duration": 60.0},
+		{"source": "autoadvance 60pf", "unit": GDCWaitInstruction.Unit.PHYSICS_FRAMES, "duration": 60.0}
+	]
+	for command in commands:
+		var source := "character Player\ndialogue greeting:\n\tsay \"Hello!\"\n\t%s\n\tend\n" % command.source
+		var result = _parse(source)
+		_check(result.is_valid(), "Expected autoadvance unit fixture to parse: " + command.source)
+		if not result.is_valid():
+			continue
+		var say: GDCSayInstruction = result.file.dialogues[0].instructions[0]
+		_check(say.auto_advance_unit == command.unit, "Expected autoadvance unit for " + command.source)
+		_check(say.auto_advance_seconds == command.duration, "Expected autoadvance duration for " + command.source)
+
+
+func _test_speaker_prefixed_say() -> void:
+	var result = _parse("character Player\ndialogue greeting:\n\tspeaker Player say \"Hello!\"\n\tend\n")
+	_check(result.is_valid(), "Expected speaker-prefixed say syntax to parse.")
+	if not result.is_valid():
+		return
+	var say: GDCSayInstruction = result.file.dialogues[0].instructions[0]
+	_check(say.speaker_override == "Player", "Expected the speaker-prefixed say override.")
+	_check(say.text == "Hello!", "Expected the speaker-prefixed say text.")
+
+
+func _test_nested_choices_and_multiple_parents() -> void:
+	var source := """extends first, second
+character Player
+dialogue greeting as Narrator:
+	choice:
+		"Fight!":
+			event begin_fight
+		"Leave":
+			say "Goodbye."
+	end
+"""
+	var result = _parse(source)
+	_check(result.is_valid(), "Expected nested choices and multiple parents to parse.")
+	if not result.is_valid():
+		return
+	_check(result.file.parents == ["first", "second"], "Expected both parent characters.")
+	var dialogue: GDCDialogue = result.file.dialogues[0]
+	_check(dialogue.speaker_override == "Narrator", "Expected the dialogue-level speaker override.")
+	var choice: GDCChoiceInstruction = dialogue.instructions[0]
+	_check(choice.options.size() == 2, "Expected two choice options.")
+	if choice.options.size() == 2:
+		_check(choice.options[0].instructions[0] is GDCEventInstruction, "Expected the first option's event.")
+		_check(choice.options[1].instructions[0] is GDCSayInstruction, "Expected the second option's say.")
+
+
+func _test_end_inside_choice_option() -> void:
+	var source := """character Player
+dialogue greeting:
+	choice:
+		"Continue":
+			end
+			say "Unreachable"
+	end
+"""
+	var result = _parse(source)
+	_check(result.is_valid(), "Expected end inside a choice option to parse.")
+	if not result.is_valid():
+		return
+	var choice: GDCChoiceInstruction = result.file.dialogues[0].instructions[0]
+	_check(choice.options.size() == 1, "Expected one choice option.")
+	if choice.options.size() == 1:
+		_check(choice.options[0].instructions.size() == 2, "Expected instructions after end to remain represented.")
+		if choice.options[0].instructions.size() == 2:
+			_check(choice.options[0].instructions[0] is GDCEndInstruction, "Expected end to remain inside the choice option.")
+			_check(choice.options[0].instructions[1] is GDCSayInstruction, "Expected the following say instruction to remain in the syntax tree.")
+
+
+func _test_parser_errors_and_recovery() -> void:
+	var missing_end := _parse("character Player\ndialogue greeting:\n\tsay \"Hello\"\n")
+	_check(not missing_end.is_valid(), "Expected a dialogue missing end to be rejected.")
+
+	var duplicate_dialogue := _parse("character Player\ndialogue greeting:\n\tend\ndialogue greeting:\n\tend\n")
+	_check(not duplicate_dialogue.is_valid(), "Expected duplicate dialogue identifiers to be rejected.")
+
+	var unexpected_top_level := _parse("""character Player
+unexpected_content
+dialogue greeting:
+	end
+""")
+	_check(not unexpected_top_level.is_valid(), "Expected unexpected top-level content to be diagnosed.")
+	_check(unexpected_top_level.file.dialogues.size() == 1, "Expected recovery to parse the dialogue after unexpected top-level content.")
+	if not unexpected_top_level.file.dialogues.is_empty():
+		_check(unexpected_top_level.file.dialogues[0].identifier == "greeting", "Expected recovery to preserve the following dialogue.")
+
+
+func _parse(source: String) -> GDCParseResult:
+	return ParserScript.new().parse(LexerScript.new().tokenize(source))
 
 
 func _check(condition: bool, message: String) -> void:
