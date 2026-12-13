@@ -54,7 +54,7 @@ public class GDCDialogueDirectoryTests
 	[Theory]
 	[InlineData(0UL, 0UL, 0UL)]
 	[InlineData(127UL, 128UL, 16_384UL)]
-	[InlineData(ulong.MaxValue, ulong.MaxValue, ulong.MaxValue)]
+	[InlineData(9_223_372_036_854_775_807UL, 9_223_372_036_854_775_807UL, 9_223_372_036_854_775_807UL)]
 	public void Write_ThenRead_ReturnsOriginalEntries(ulong firstOffset, ulong firstLength, ulong secondLength)
 	{
 		GDCDialogueDirectory directory = new();

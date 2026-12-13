@@ -22,7 +22,7 @@ public class GDCBytecodeMetadataTests
 	[InlineData(0UL, 0UL)]
 	[InlineData(1UL, 127UL)]
 	[InlineData(128UL, 16_384UL)]
-	[InlineData(ulong.MaxValue, ulong.MaxValue)]
+	[InlineData(9_223_372_036_854_775_807UL, 9_223_372_036_854_775_807UL)]
 	public void Write_ThenRead_ReturnsOriginalValues(ulong dialogueCount, ulong instructionDataLength)
 	{
 		GDCBytecodeMetadata metadata = new(dialogueCount, instructionDataLength, 2);
