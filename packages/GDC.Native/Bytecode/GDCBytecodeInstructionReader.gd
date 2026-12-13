@@ -15,7 +15,7 @@ func read(
 	var instructions: Array[GDCBytecodeInstruction] = []
 	var offset := 0
 	while offset < end_offset:
-		var decoded := _read_instruction(data, offset, end_offset, string_table, false)
+		var decoded := _read_instruction(data, offset, end_offset, string_table)
 		if not decoded.success:
 			return {"success": false, "error": decoded.error, "instructions": instructions}
 		instructions.append(decoded.instruction)
@@ -31,8 +31,7 @@ func _read_instruction(
 	data: PackedByteArray,
 	start_offset: int,
 	end_offset: int,
-	string_table: GDCBytecodeStringTable,
-	nested: bool
+	string_table: GDCBytecodeStringTable
 ) -> Dictionary:
 	if start_offset >= end_offset:
 		return {"success": false, "error": "The instruction data is incomplete.", "offset": start_offset}
@@ -42,8 +41,6 @@ func _read_instruction(
 
 	match opcode:
 		GDCBytecodeOpcode.END:
-			if nested:
-				return {"success": false, "error": "End instructions are not allowed inside Choice options.", "offset": offset}
 			return {"success": true, "instruction": GDCBytecodeEndInstruction.new(), "offset": offset}
 		GDCBytecodeOpcode.SAY:
 			return _read_say(data, offset, end_offset, string_table)
@@ -186,7 +183,7 @@ func _read_choice(
 
 		var nested_instructions: Array[GDCBytecodeInstruction] = []
 		for _instruction_index in range(instruction_count.value):
-			var nested := _read_instruction(data, offset, end_offset, string_table, true)
+			var nested := _read_instruction(data, offset, end_offset, string_table)
 			if not nested.success:
 				return nested
 			nested_instructions.append(nested.instruction)

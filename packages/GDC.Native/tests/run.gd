@@ -538,7 +538,7 @@ func _test_bytecode_instruction_reader_rejects_invalid_data() -> void:
 	_check(not reader.read(PackedByteArray([0xFF]), table).success, "Expected unknown opcodes to be rejected.")
 	_check(not reader.read(PackedByteArray([0x03, 0x03]), table).success, "Expected unknown wait units to be rejected.")
 	_check(not reader.read(PackedByteArray([0x01, 0x00]), table).success, "Expected truncated Say instructions to be rejected.")
-	_check(not reader.read(PackedByteArray([0x04, 0x01, 0x00, 0x01, 0x00]), table).success, "Expected End inside a Choice option to be rejected.")
+	_check(reader.read(PackedByteArray([0x04, 0x01, 0x00, 0x01, 0x00]), table).success, "Expected End inside a Choice option to be accepted.")
 
 
 func _test_bytecode_file_round_trip() -> void:
@@ -602,7 +602,14 @@ func _test_bytecode_file_rejects_invalid_data() -> void:
 			GDCBytecodeEndInstruction.new()
 		], "start")]
 	)
-	_check(not GDCBytecodeWriter.new().write(nested_end).is_valid(), "Expected writer to reject End inside choice options.")
+	var nested_written := GDCBytecodeWriter.new().write(nested_end)
+	_check(nested_written.is_valid(), "Expected writer to allow End inside choice options.")
+	if nested_written.is_valid():
+		var nested_restored := GDCBytecodeReader.new().read(nested_written.data)
+		_check(nested_restored.is_valid(), "Expected reader to preserve End inside choice options.")
+		if nested_restored.is_valid():
+			var nested_choice: GDCBytecodeChoiceInstruction = nested_restored.file.dialogues[0].instructions[0]
+			_check(nested_choice.options[0].instructions[0] is GDCBytecodeEndInstruction, "Expected nested End to survive serialization.")
 
 	var valid := GDCBytecodeWriter.new().write(GDCBytecodeFile.new(
 		GDCBytecodeVersion.CURRENT,
