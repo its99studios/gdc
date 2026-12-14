@@ -51,11 +51,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PACKAGE="artifacts/GDC.Mono.2.0.0.nupkg"
+          PACKAGE="artifacts/its99studios.GDC.Mono.2.0.0.nupkg"
           test -f "$PACKAGE"
           unzip -t "$PACKAGE"
           unzip -l "$PACKAGE" | grep -F 'lib/net10.0/GDC.Mono.dll'
-          unzip -l "$PACKAGE" | grep -F 'GDC.Mono.nuspec'
+          unzip -l "$PACKAGE" | grep -F 'its99studios.GDC.Mono.nuspec'
 
       - name: Verify Native reads Mono bytecode
         run: godot --headless --path packages/GDC.Native --script res://tests/run.gd
