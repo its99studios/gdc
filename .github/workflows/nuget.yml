@@ -46,10 +46,13 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Checkout release
+      # Manual dispatch builds the selected release version from the current
+      # workflow branch, allowing metadata fixes to apply to an existing tag.
+      # Tag pushes continue to build the exact tagged source.
+      - name: Checkout release source
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.release.outputs.tag }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || steps.release.outputs.tag }}
 
       - name: Set up .NET
         uses: actions/setup-dotnet@v4
@@ -73,17 +76,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PACKAGE="artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg"
+          PACKAGE="artifacts/its99studios.GDC.Mono.${{ steps.release.outputs.version }}.nupkg"
           test -f "$PACKAGE"
           unzip -t "$PACKAGE"
           unzip -l "$PACKAGE" | grep -F 'lib/net10.0/GDC.Mono.dll'
-          unzip -l "$PACKAGE" | grep -F 'GDC.Mono.nuspec'
+          unzip -l "$PACKAGE" | grep -F 'its99studios.GDC.Mono.nuspec'
 
       - name: Upload package to workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: GDC.Mono.${{ steps.release.outputs.version }}
-          path: artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg
+          name: its99studios.GDC.Mono.${{ steps.release.outputs.version }}
+          path: artifacts/its99studios.GDC.Mono.${{ steps.release.outputs.version }}.nupkg
           if-no-files-found: error
 
       - name: NuGet login (Trusted Publishing)
@@ -94,15 +97,14 @@ jobs:
 
       - name: Publish to NuGet.org
         run: |
-          dotnet nuget push "artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg" \
+          dotnet nuget push "artifacts/its99studios.GDC.Mono.${{ steps.release.outputs.version }}.nupkg" \
             --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
-            --source https://api.nuget.org/v3/index.json \
-            --skip-duplicate
+            --source https://api.nuget.org/v3/index.json
 
       - name: Attach package to GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release.outputs.tag }}
-          files: artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg
+          files: artifacts/its99studios.GDC.Mono.${{ steps.release.outputs.version }}.nupkg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
