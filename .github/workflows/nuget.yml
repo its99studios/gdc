@@ -1,0 +1,108 @@
+name: Publish GDC.Mono to NuGet
+
+on:
+  push:
+    tags:
+      - mono-v*
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Mono release tag to package (for example mono-v2.0.0)
+        required: true
+        default: mono-v2.0.0
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    name: Pack and Publish
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve release tag
+        id: release
+        shell: bash
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          GIT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+
+          TAG="$INPUT_TAG"
+          if [[ -z "$TAG" ]]; then
+            TAG="$GIT_REF"
+            TAG="${TAG#refs/tags/}"
+          fi
+
+          if [[ ! "$TAG" =~ ^mono-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid Mono release tag: $TAG" >&2
+            exit 1
+          fi
+
+          VERSION="${TAG#mono-v}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.release.outputs.tag }}
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Set up Godot .NET
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.8.0
+          use-dotnet: true
+
+      - name: Pack GDC.Mono
+        run: |
+          dotnet pack packages/GDC.Mono/GDC.Mono.csproj \
+            --configuration Release \
+            --output ./artifacts \
+            -p:Version="${{ steps.release.outputs.version }}"
+
+      - name: Validate NuGet package
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg"
+          test -f "$PACKAGE"
+          unzip -t "$PACKAGE"
+          unzip -l "$PACKAGE" | grep -F 'lib/net10.0/GDC.Mono.dll'
+          unzip -l "$PACKAGE" | grep -F 'GDC.Mono.nuspec'
+
+      - name: Upload package to workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: GDC.Mono.${{ steps.release.outputs.version }}
+          path: artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg
+          if-no-files-found: error
+
+      - name: NuGet login (Trusted Publishing)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: its99studios
+
+      - name: Publish to NuGet.org
+        run: |
+          dotnet nuget push "artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg" \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+
+      - name: Attach package to GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          files: artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
