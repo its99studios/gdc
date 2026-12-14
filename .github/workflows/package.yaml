@@ -1,0 +1,70 @@
+name: GDC Package
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Git tag whose source tree will be packaged
+        required: true
+        type: string
+      release_name:
+        description: Release title used to select the package to attach
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  package-native:
+    name: Package GDC Native
+    if: ${{ contains(inputs.release_name, 'GDC Native') && !contains(inputs.release_name, 'GDC Mono') }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Validate Native package contents
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for path in \
+            packages/GDC.Native/Bytecode \
+            packages/GDC.Native/Language \
+            packages/GDC.Native/Project \
+            packages/GDC.Native/Runtime \
+            packages/GDC.Native/Versioning \
+            packages/GDC.Native/addons/gdc/plugin.cfg \
+            packages/GDC.Native/addons/gdc/gdc_editor_plugin.gd; do
+            test -e "$path" || {
+              echo "GDC.Native package is missing: $path" >&2
+              exit 1
+            }
+          done
+
+      - name: Create and validate Native archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+
+          (
+            cd packages/GDC.Native
+            zip -qr ../../dist/GDC.Native.zip \
+              Bytecode Language Project Runtime Versioning addons
+          )
+
+          unzip -t dist/GDC.Native.zip
+
+      - name: Attach Native archive to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          files: dist/GDC.Native.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

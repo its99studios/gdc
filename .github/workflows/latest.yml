@@ -1,62 +1,90 @@
-name: GDC Latest
+name: GDC Release
 
 on:
   push:
     branches:
       - main
+  release:
+    types:
+      - published
 
 permissions:
   contents: write
 
 concurrency:
-  group: gdc-latest-release
+  group: gdc-release-${{ github.event_name == 'push' && 'latest' || github.event.release.tag_name }}
   cancel-in-progress: true
 
 jobs:
-  publish:
-    name: Publish Development Release
+  prepare:
+    name: Resolve Release Tag
+    if: ${{ !contains(github.ref, 'no-cd') }}
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.value }}
+      release_name: ${{ steps.tag.outputs.release_name }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout source
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'push' && github.sha || github.event.release.tag_name }}
           fetch-depth: 0
 
-      - name: Check commit message
-        id: release
+      - name: Check development build setting
+        if: github.event_name == 'push'
+        id: devbuild
+        shell: bash
         run: |
-          COMMIT_MESSAGE=$(git log -1 --format=%s "$GITHUB_SHA")
+          DEVBUILD=$(tr -d '[:space:]' < DEVBUILD)
 
-          if [[ "$COMMIT_MESSAGE" == *"[Release]"* ]]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Release commit detected. Skipping development release."
+          if [[ "$DEVBUILD" == "true" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$DEVBUILD" == "false" ]]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Development build disabled. Skipping release."
           else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
+            echo "Invalid DEVBUILD value: '$DEVBUILD'" >&2
+            exit 1
           fi
 
-      - name: Update latest tag
-        if: steps.release.outputs.skip != 'true'
-        run: |
-          git tag --force latest "$GITHUB_SHA"
-          git push origin refs/tags/latest --force
-
-      - name: Get short commit SHA
-        if: steps.release.outputs.skip != 'true'
-        id: commit
-        run: echo "short_sha=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
-
-      - name: Publish GDC Latest
-        if: steps.release.outputs.skip != 'true'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: GDC Latest
-          body: |
-            Development release for commit [`${{ steps.commit.outputs.short_sha }}`](https://github.com/${{ github.repository }}/commit/${{ github.sha }}).
-
-            This is a **development release**, meaning it is **likely not tested** and **you should only download it for testing the plugin.**
-          prerelease: true
-          make_latest: false
+      - name: Resolve and publish tag
+        id: tag
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_NAME: ${{ github.event.release.name }}
+          DEVBUILD: ${{ steps.devbuild.outputs.enabled }}
+        run: |
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            if [[ "$DEVBUILD" != "true" ]]; then
+              exit 0
+            fi
+
+            TAG="latest"
+            RELEASE_NAME="GDC Latest"
+            git tag --force "$TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG" --force
+          else
+            TAG="$RELEASE_TAG"
+          fi
+
+          if [[ -z "$TAG" ]]; then
+            echo "No release tag was provided." >&2
+            exit 1
+          fi
+
+          echo "value=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release_name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
+
+  package:
+    name: Package and Publish
+    needs: prepare
+    if: ${{ needs.prepare.outputs.tag != '' }}
+    uses: ./.github/workflows/package.yaml
+    with:
+      tag: ${{ needs.prepare.outputs.tag }}
+      release_name: ${{ needs.prepare.outputs.release_name }}
+    permissions:
+      contents: write

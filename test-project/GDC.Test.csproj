@@ -8,11 +8,11 @@
     <Nullable>enable</Nullable>
     <IsTestProject>true</IsTestProject>
     <TestFramework>GdUnit4</TestFramework>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/.godot/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
     <Compile Remove="GDC.Mono.Tests/**/*.cs" />
-    <Compile Remove=".godot/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,5 +24,14 @@
   <ItemGroup>
     <ProjectReference Include="../packages/GDC.Mono/GDC.Mono.csproj" />
   </ItemGroup>
+
+  <!-- Godot writes duplicate assembly metadata under .godot/mono/temp/obj.
+       Exclude only those files, preserving SDK-generated global usings. -->
+  <Target Name="ExcludeGodotDuplicateAssemblyMetadata" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Compile Remove="$(MSBuildProjectDirectory)/.godot/mono/temp/obj/**/*.AssemblyInfo.cs" />
+      <Compile Remove="$(MSBuildProjectDirectory)/.godot/mono/temp/obj/**/*AssemblyAttributes.cs" />
+    </ItemGroup>
+  </Target>
 
 </Project>

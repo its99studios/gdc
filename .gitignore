@@ -1,0 +1,9 @@
+# Godot-generated files
+.godot/
+
+# C# build artifacts
+bin/
+obj/
+
+.vscode/settings.json
+/test-project/.godot/
