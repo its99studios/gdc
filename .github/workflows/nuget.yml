@@ -86,17 +86,16 @@ jobs:
           path: artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg
           if-no-files-found: error
 
-      - name: Publish to NuGet.org
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: |
-          if [[ -z "$NUGET_API_KEY" ]]; then
-            echo "NUGET_API_KEY repository secret is required to publish GDC.Mono." >&2
-            exit 1
-          fi
+      - name: NuGet login (Trusted Publishing)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: its99studios
 
+      - name: Publish to NuGet.org
+        run: |
           dotnet nuget push "artifacts/GDC.Mono.${{ steps.release.outputs.version }}.nupkg" \
-            --api-key "$NUGET_API_KEY" \
+            --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate
 
