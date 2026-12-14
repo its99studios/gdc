@@ -3,8 +3,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Version>2.0.0</Version>
-    <PackageId>GDC.Mono</PackageId>
-    <Authors>99 Studios</Authors>
+    <PackageId>its99studios.GDC.Mono</PackageId>
+    <Authors>its99studios</Authors>
     <Description>GDC dialogue language compiler and runtime for Godot .NET projects.</Description>
     <PackageTags>godot;godot-engine;dialogue;game-development;csharp</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
