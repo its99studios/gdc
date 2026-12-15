@@ -116,13 +116,13 @@ jobs:
         with:
           script: |
             const tag = "${{ steps.release.outputs.tag }}";
-            const prefix = "# Hello, C# Users
+            const prefix = `# Hello, C# Users
 
-            This is the Mono package of GDC, meaning **it only works for Godot .NET projects.** This version targets Godot `INSERT VERSION`.
+            This is the Mono package of GDC, meaning **it only works for Godot .NET projects.** This version targets Godot \`INSERT VERSION\`.
 
-            ___
+            ---
 
-            ![Icon is Godot but pink ;)](export/icon.svg)";
+            ![Icon is Godot but pink ;)](export/icon.svg)`;
 
             const { data: release } = await github.rest.repos.getReleaseByTag({
               owner: context.repo.owner,
