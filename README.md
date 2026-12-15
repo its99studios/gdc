@@ -1,4 +1,4 @@
-*From v1.1.0 onward, the plugin uses the .ngdc (**Not GDScript Compiled**) extension to remove conflicts with .gdc.*
+*This version will obtain backported features until v4.*
 # GDC - Godot Dialogue Compositor
 ![Icon is Godot but pink ;)](icon.svg)
 
