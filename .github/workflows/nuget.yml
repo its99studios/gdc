@@ -105,6 +105,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.release.outputs.tag }}
+          name: GDC Mono v${{ steps.release.outputs.version }}
           files: artifacts/its99studios.GDC.Mono.${{ steps.release.outputs.version }}.nupkg
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
