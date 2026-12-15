@@ -51,7 +51,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          PACKAGE="artifacts/its99studios.GDC.Mono.2.0.0.nupkg"
+          shopt -s nullglob
+          packages=(artifacts/its99studios.GDC.Mono.*.nupkg)
+
+          if [[ ${#packages[@]} -ne 1 ]]; then
+            echo "Expected exactly one GDC.Mono NuGet package." >&2
+            exit 1
+          fi
+
+          PACKAGE="${packages[0]}"
           test -f "$PACKAGE"
           unzip -t "$PACKAGE"
           unzip -l "$PACKAGE" | grep -F 'lib/net10.0/GDC.Mono.dll'
