@@ -112,23 +112,29 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prepend release description
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-          PREFIX: |-
-            # Hello, C# Users
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = "${{ steps.release.outputs.tag }}";
+            const prefix = "# Hello, C# Users
 
             This is the Mono package of GDC, meaning **it only works for Godot .NET projects.** This version targets Godot `INSERT VERSION`.
 
             ___
 
-            ![Icon is Godot but pink ;)](export/icon.svg)
-        run: |
-          set -euo pipefail
+            ![Icon is Godot but pink ;)](export/icon.svg)";
 
-          BODY="$(gh release view "$RELEASE_TAG" --json body --jq '.body')"
+            const { data: release } = await github.rest.repos.getReleaseByTag({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              tag
+            });
 
-          if [[ "$BODY" != "$PREFIX"* ]]; then
-            gh release edit "$RELEASE_TAG" \
-              --notes "$PREFIX"$'\n\n'"$BODY"
-          fi
+            if (!release.body?.startsWith(prefix)) {
+              await github.rest.repos.updateRelease({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                release_id: release.id,
+                body: prefix + "\n\n" + (release.body ?? "")
+              });
+            }
