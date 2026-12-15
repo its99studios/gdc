@@ -1,6 +1,9 @@
 name: GDC Release
 
 on:
+  push:
+    branches:
+      - main
   release:
     types:
       - published
