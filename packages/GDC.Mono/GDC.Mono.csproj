@@ -19,9 +19,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="../../README.md"
+          Pack="true"
+          PackagePath="README.md"
+          Visible="false" />
+
     <None Include="icon.png"
-      Pack="true"
-      PackagePath="/" />
+          Pack="true"
+          PackagePath="icon.png"
+          Visible="false" />
   </ItemGroup>
 
 </Project>
