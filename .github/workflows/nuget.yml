@@ -107,5 +107,28 @@ jobs:
           tag_name: ${{ steps.release.outputs.tag }}
           name: GDC Mono v${{ steps.release.outputs.version }}
           files: artifacts/its99studios.GDC.Mono.${{ steps.release.outputs.version }}.nupkg
+          make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepend release description
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          PREFIX: |-
+            # Hello, C# Users
+
+            This is the Mono package of GDC, meaning **it only works for Godot .NET projects.** This version targets Godot `INSERT VERSION`.
+
+            ___
+
+            ![Icon is Godot but pink ;)](export/icon.svg)
+        run: |
+          set -euo pipefail
+
+          BODY="$(gh release view "$RELEASE_TAG" --json body --jq '.body')"
+
+          if [[ "$BODY" != "$PREFIX"* ]]; then
+            gh release edit "$RELEASE_TAG" \
+              --notes "$PREFIX"$'\n\n'"$BODY"
+          fi
