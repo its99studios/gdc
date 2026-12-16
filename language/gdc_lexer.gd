@@ -4,6 +4,7 @@ extends RefCounted
 
 
 const KEYWORDS: Array[String] = [
+	"extends",
 	"character",
 	"dialogue",
 	"say",
@@ -146,6 +147,14 @@ func _scan_token() -> void:
 			_add_token(
 				GDCToken.Type.COLON,
 				":",
+				_line,
+				start_column
+			)
+
+		",":
+			_add_token(
+				GDCToken.Type.COMMA,
+				",",
 				_line,
 				start_column
 			)

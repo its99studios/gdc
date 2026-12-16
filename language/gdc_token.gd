@@ -10,6 +10,7 @@ enum Type {
 	NUMBER,
 
 	COLON,
+	COMMA,
 	NEWLINE,
 	INDENT,
 	DEDENT,
