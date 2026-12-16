@@ -22,7 +22,6 @@ signal execution_error(message: String)
 
 var _state: GDCExecutionState
 var _context: GDCContext
-var _compiled_file: GDCCompiledFile
 var _dialogue_resolver: GDCDialogueResolver
 var _timer_generation: int = 0
 
@@ -71,12 +70,16 @@ func stop() -> void:
 	_finish_dialogue()
 
 func start_dialogue(
-	compiled_file: GDCCompiledFile,
+	compiled_file: Variant,
 	dialogue_identifier: String,
 	character_files: Array[GDCDialogueFile] = []
 ) -> bool:
 	if compiled_file == null:
-		execution_error.emit("Cannot start a null compiled file.")
+		execution_error.emit("Cannot start a null dialogue file.")
+		return false
+
+	if not (compiled_file is GDCCompiledFile or compiled_file is GDCDialogueFile):
+		execution_error.emit("Unsupported dialogue file type.")
 		return false
 
 	if _state != null and _state.is_running:
@@ -87,7 +90,6 @@ func start_dialogue(
 	
 	_timer_generation += 1
 
-	_compiled_file = compiled_file
 	_dialogue_resolver = GDCDialogueResolver.new(
 		compiled_file,
 		character_files
@@ -104,7 +106,7 @@ func start_dialogue(
 
 	_state = GDCExecutionState.new()
 	_state.current_dialogue = dialogue
-	_state.current_speaker = compiled_file.character
+	_state.current_speaker = _dialogue_resolver.root_character
 	_state.is_running = true
 
 	_context = GDCContext.new(
@@ -238,7 +240,7 @@ func _execute_switch(instruction: GDCCompiledSwitch) -> void:
 	
 	_state.execution_stack.clear()
 	_state.current_dialogue = target
-	_state.current_speaker = _compiled_file.character
+	_state.current_speaker = _dialogue_resolver.root_character
 
 	_state.is_waiting_for_input = false
 	_state.is_waiting_for_choice = false

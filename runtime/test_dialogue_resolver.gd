@@ -53,4 +53,17 @@ func _run_tests() -> void:
 		"Unknown dialogues must return null."
 	)
 
+	var imported_root := GDCDialogueFile.new()
+	imported_root.character = "ImportedRoot"
+	imported_root.parents = ["FirstParent"]
+	var imported_resolver := GDCDialogueResolver.new(imported_root, files)
+	assert(
+		imported_resolver.root_character == "ImportedRoot",
+		"Imported resources must be accepted as the root character."
+	)
+	assert(
+		imported_resolver.resolve("shared") == first_parent.dialogues[0],
+		"Imported root resources must resolve parent dialogues."
+	)
+
 	print("GDC dialogue resolver tests passed.")

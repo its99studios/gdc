@@ -3,21 +3,26 @@ class_name GDCDialogueResolver
 extends RefCounted
 
 
-var _root_file: GDCCompiledFile
+var root_character: String = ""
+var _root_dialogues: Array[GDCCompiledDialogue] = []
+var _root_parents: Array[String] = []
 var _character_files: Dictionary = {}
 
 
 func _init(
-	root_file: GDCCompiledFile,
+	root_file: Variant,
 	character_files: Array[GDCDialogueFile] = []
 ) -> void:
-	_root_file = root_file
+	if root_file is GDCCompiledFile or root_file is GDCDialogueFile:
+		root_character = root_file.character
+		_root_dialogues = root_file.dialogues
+		_root_parents = root_file.parents
 
 	for file in character_files:
 		if file == null or file.character.is_empty():
 			continue
 
-		if file.character == _root_file.character:
+		if file.character == root_character:
 			continue
 
 		if not _character_files.has(file.character):
@@ -25,11 +30,11 @@ func _init(
 
 
 func resolve(dialogue_identifier: String) -> GDCCompiledDialogue:
-	if _root_file == null or dialogue_identifier.strip_edges().is_empty():
+	if root_character.is_empty() or dialogue_identifier.strip_edges().is_empty():
 		return null
 
 	return _resolve_from(
-		_root_file.character,
+		root_character,
 		dialogue_identifier,
 		{}
 	)
@@ -48,9 +53,9 @@ func _resolve_from(
 	var dialogues: Array[GDCCompiledDialogue] = []
 	var parents: Array[String] = []
 
-	if character == _root_file.character:
-		dialogues = _root_file.dialogues
-		parents = _root_file.parents
+	if character == root_character:
+		dialogues = _root_dialogues
+		parents = _root_parents
 	elif _character_files.has(character):
 		var file: GDCDialogueFile = _character_files[character]
 		dialogues = file.dialogues
