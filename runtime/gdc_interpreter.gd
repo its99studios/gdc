@@ -23,6 +23,7 @@ signal execution_error(message: String)
 var _state: GDCExecutionState
 var _context: GDCContext
 var _compiled_file: GDCCompiledFile
+var _dialogue_resolver: GDCDialogueResolver
 var _timer_generation: int = 0
 
 func advance() -> void:
@@ -71,7 +72,8 @@ func stop() -> void:
 
 func start_dialogue(
 	compiled_file: GDCCompiledFile,
-	dialogue_identifier: String
+	dialogue_identifier: String,
+	character_files: Array[GDCDialogueFile] = []
 ) -> bool:
 	if compiled_file == null:
 		execution_error.emit("Cannot start a null compiled file.")
@@ -85,12 +87,13 @@ func start_dialogue(
 	
 	_timer_generation += 1
 
-	var dialogue: GDCCompiledDialogue = null
+	_compiled_file = compiled_file
+	_dialogue_resolver = GDCDialogueResolver.new(
+		compiled_file,
+		character_files
+	)
 
-	for candidate in compiled_file.dialogues:
-		if candidate.identifier == dialogue_identifier:
-			dialogue = candidate
-			break
+	var dialogue := _dialogue_resolver.resolve(dialogue_identifier)
 
 	if dialogue == null:
 		execution_error.emit(
@@ -98,8 +101,6 @@ func start_dialogue(
 			% dialogue_identifier
 		)
 		return false
-
-	_compiled_file = compiled_file
 
 	_state = GDCExecutionState.new()
 	_state.current_dialogue = dialogue
@@ -221,12 +222,9 @@ func _execute_event(instruction: GDCCompiledEvent) -> void:
 	event_requested.emit(instruction.identifier)
 
 func _execute_switch(instruction: GDCCompiledSwitch) -> void:
-	var target: GDCCompiledDialogue = null
-
-	for dialogue in _compiled_file.dialogues:
-		if dialogue.identifier == instruction.dialogue_identifier:
-			target = dialogue
-			break
+	var target := _dialogue_resolver.resolve(
+		instruction.dialogue_identifier
+	)
 
 	if target == null:
 		execution_error.emit(

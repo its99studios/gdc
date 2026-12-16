@@ -4,10 +4,9 @@ extends Resource
 
 
 @export_multiline var source_code: String = ""
+@export var character: String = ""
 @export var dialogues: Array[GDCCompiledDialogue] = []
 @export var parents: Array[String] = []
-
-var character: String = ""
 
 
 func load_dialogue(identifier: String) -> GDCCompiledDialogue:
