@@ -67,10 +67,12 @@ func _import(
 	var parse_result := parser.parse(tokens)
 
 	if not parse_result.is_valid():
-		var error_message := "\n".join(parse_result.errors)
+		var error_message := "
+".join(parse_result.errors)
 
 		push_error(
-			"GDC Importer: Failed to parse '%s'.\n%s"
+			"GDC Importer: Failed to parse '%s'.
+%s"
 			% [source_file, error_message]
 		)
 
@@ -83,6 +85,7 @@ func _import(
 	dialogue_file.source_code = source_code
 	dialogue_file.character = compiled_file.character
 	dialogue_file.dialogues = compiled_file.dialogues
+	dialogue_file.parents = compiled_file.parents
 
 	var save_error := ResourceSaver.save(
 		dialogue_file,

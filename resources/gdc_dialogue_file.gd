@@ -5,6 +5,7 @@ extends Resource
 
 @export_multiline var source_code: String = ""
 @export var dialogues: Array[GDCCompiledDialogue] = []
+@export var parents: Array[String] = []
 
 var character: String = ""
 

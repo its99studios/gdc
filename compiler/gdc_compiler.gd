@@ -13,7 +13,8 @@ func compile(file: GDCFile) -> GDCCompiledFile:
 
 	return GDCCompiledFile.new(
 		file.character,
-		compiled_dialogues
+		compiled_dialogues,
+		file.parents
 	)
 
 

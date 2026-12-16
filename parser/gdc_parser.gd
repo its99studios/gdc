@@ -20,8 +20,35 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 	var character := ""
 	var character_found := false
 	var dialogues: Array[GDCDialogue] = []
+	var parents: Array[String] = []
 
 	_skip_newlines()
+
+	if _match_keyword("extends"):
+		var parent := _consume_identifier(
+			"Expected at least one parent character name after 'extends'."
+		)
+		if not parent.is_empty():
+			parents.append(parent)
+
+		while _match(GDCToken.Type.COMMA):
+			var parent_token := _peek()
+			var next_parent := _consume_identifier(
+				"Expected a parent character name after ','."
+			)
+			if next_parent.is_empty():
+				break
+			if next_parent in parents:
+				_report_error_at(
+					parent_token,
+					"Parent character '%s' is listed more than once."
+					% next_parent
+				)
+			else:
+				parents.append(next_parent)
+
+		_consume_line_end()
+		_skip_newlines()
 
 	while not _is_at_end():
 		if _match_keyword("character"):
@@ -60,7 +87,12 @@ func parse(p_tokens: Array[GDCToken]) -> GDCParseResult:
 	if not character_found:
 		_error("Missing character declaration.")
 
-	var file := GDCFile.new(character, dialogues)
+	for parent in parents:
+		if parent == character and not character.is_empty():
+			_error("A character cannot extend itself.")
+			break
+
+	var file := GDCFile.new(character, dialogues, parents)
 
 	return GDCParseResult.new(file, errors)
 
