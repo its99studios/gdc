@@ -34,11 +34,6 @@ jobs:
           set -euo pipefail
 
           for path in \
-            packages/GDC.Native/Bytecode \
-            packages/GDC.Native/Language \
-            packages/GDC.Native/Project \
-            packages/GDC.Native/Runtime \
-            packages/GDC.Native/Versioning \
             packages/GDC.Native/addons/gdc/plugin.cfg \
             packages/GDC.Native/addons/gdc/gdc_editor_plugin.gd; do
             test -e "$path" || {
@@ -55,8 +50,7 @@ jobs:
 
           (
             cd packages/GDC.Native
-            zip -qr ../../dist/GDC.Native.zip \
-              Bytecode Language Project Runtime Versioning addons
+            zip -qr ../../dist/GDC.Native.zip addons/gdc
           )
 
           unzip -t dist/GDC.Native.zip
