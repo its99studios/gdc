@@ -27,6 +27,19 @@ jobs:
           version: 4.8.0
           use-dotnet: true
 
+      - name: Stage GDC.Native addon
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p packages/GDC.Native/addons/gdc
+
+          cp -R packages/GDC.Native/addons/Bytecode packages/GDC.Native/addons/gdc/
+          cp -R packages/GDC.Native/addons/Language packages/GDC.Native/addons/gdc/
+          cp -R packages/GDC.Native/addons/Project packages/GDC.Native/addons/gdc/
+          cp -R packages/GDC.Native/addons/Runtime packages/GDC.Native/addons/gdc/
+          cp -R packages/GDC.Native/addons/Versioning packages/GDC.Native/addons/gdc/
+
       - name: Import GDC.Native scripts
         run: godot --headless --editor --path packages/GDC.Native --quit
 
