@@ -46,11 +46,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist
+          mkdir -p dist/staging/addons/gdc
+
+          cp -R packages/GDC.Native/addons/gdc/. dist/staging/addons/gdc/
+          cp -R packages/GDC.Native/Bytecode dist/staging/addons/gdc/
+          cp -R packages/GDC.Native/Language dist/staging/addons/gdc/
+          cp -R packages/GDC.Native/Project dist/staging/addons/gdc/
+          cp -R packages/GDC.Native/Runtime dist/staging/addons/gdc/
+          cp -R packages/GDC.Native/Versioning dist/staging/addons/gdc/
 
           (
-            cd packages/GDC.Native
-            zip -qr ../../dist/GDC.Native.zip addons/gdc
+            cd dist/staging
+            zip -qr ../GDC.Native.zip addons/gdc
           )
 
           unzip -t dist/GDC.Native.zip
