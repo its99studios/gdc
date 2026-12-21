@@ -1,10 +1,10 @@
 extends SceneTree
 
 
-const LexerScript = preload("res://Language/GDCLexer.gd")
-const ParserScript = preload("res://Language/GDCParser.gd")
-const ProjectCompilerScript = preload("res://Project/GDCProjectCompiler.gd")
-const InterpreterScript = preload("res://Runtime/GDCInterpreter.gd")
+const LexerScript = preload("res://addons/gdc/Language/GDCLexer.gd")
+const ParserScript = preload("res://addons/gdc/Language/GDCParser.gd")
+const ProjectCompilerScript = preload("res://addons/gdc/Project/GDCProjectCompiler.gd")
+const InterpreterScript = preload("res://addons/gdc/Runtime/GDCInterpreter.gd")
 const EditorPluginScript = preload("res://addons/gdc/gdc_editor_plugin.gd")
 
 var _failures: int = 0
