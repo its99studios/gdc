@@ -27,18 +27,24 @@ jobs:
           version: 4.8.0
           use-dotnet: true
 
-      - name: Stage GDC.Native addon
+      - name: Validate GDC.Native addon
         shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p packages/GDC.Native/addons/gdc
-
-          cp -R packages/GDC.Native/addons/Bytecode packages/GDC.Native/addons/gdc/
-          cp -R packages/GDC.Native/addons/Language packages/GDC.Native/addons/gdc/
-          cp -R packages/GDC.Native/addons/Project packages/GDC.Native/addons/gdc/
-          cp -R packages/GDC.Native/addons/Runtime packages/GDC.Native/addons/gdc/
-          cp -R packages/GDC.Native/addons/Versioning packages/GDC.Native/addons/gdc/
+          for path in \
+            packages/GDC.Native/addons/gdc/Bytecode \
+            packages/GDC.Native/addons/gdc/Language \
+            packages/GDC.Native/addons/gdc/Project \
+            packages/GDC.Native/addons/gdc/Runtime \
+            packages/GDC.Native/addons/gdc/Versioning \
+            packages/GDC.Native/addons/gdc/LICENSE \
+            packages/GDC.Native/addons/gdc/plugin.cfg; do
+            test -e "$path" || {
+              echo "GDC.Native is missing: $path" >&2
+              exit 1
+            }
+          done
 
       - name: Import GDC.Native scripts
         run: godot --headless --editor --path packages/GDC.Native --quit
