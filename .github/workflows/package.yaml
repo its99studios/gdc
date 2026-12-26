@@ -34,12 +34,12 @@ jobs:
           set -euo pipefail
 
           for path in \
-            packages/GDC.Native/addons/Bytecode \
-            packages/GDC.Native/addons/Language/GDCLexer.gd \
-            packages/GDC.Native/addons/Language/GDCParser.gd \
-            packages/GDC.Native/addons/Project/GDCProjectCompiler.gd \
-            packages/GDC.Native/addons/Runtime/GDCInterpreter.gd \
-            packages/GDC.Native/addons/Versioning \
+            packages/GDC.Native/addons/gdc/Bytecode \
+            packages/GDC.Native/addons/gdc/Language/GDCLexer.gd \
+            packages/GDC.Native/addons/gdc/Language/GDCParser.gd \
+            packages/GDC.Native/addons/gdc/Project/GDCProjectCompiler.gd \
+            packages/GDC.Native/addons/gdc/Runtime/GDCInterpreter.gd \
+            packages/GDC.Native/addons/gdc/Versioning \
             packages/GDC.Native/addons/gdc/plugin.cfg \
             packages/GDC.Native/addons/gdc/gdc_editor_plugin.gd; do
             test -e "$path" || {
@@ -52,14 +52,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/staging/addons/gdc
 
-          cp -R packages/GDC.Native/addons/Bytecode dist/staging/addons/gdc/
-          cp -R packages/GDC.Native/addons/Language dist/staging/addons/gdc/
-          cp -R packages/GDC.Native/addons/Project dist/staging/addons/gdc/
-          cp -R packages/GDC.Native/addons/Runtime dist/staging/addons/gdc/
-          cp -R packages/GDC.Native/addons/Versioning dist/staging/addons/gdc/
-          cp -R packages/GDC.Native/addons/gdc/. dist/staging/addons/gdc/
+          mkdir -p dist/staging/addons
+          cp -R packages/GDC.Native/addons/gdc dist/staging/addons/
 
           (
             cd dist/staging
