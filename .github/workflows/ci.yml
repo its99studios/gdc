@@ -27,30 +27,23 @@ jobs:
           version: 4.8.0
           use-dotnet: true
 
-      - name: Stage GDC.Native addon
+      - name: Validate GDC.Native addon
         shell: bash
         run: |
           set -euo pipefail
 
-          ADDONS="packages/GDC.Native/addons"
-          GDC="$ADDONS/gdc"
-
-          mkdir -p "$GDC"
-
-          for directory in Bytecode Language Project Runtime Versioning; do
-            if [[ -d "$ADDONS/$directory" ]]; then
-              mv "$ADDONS/$directory" "$GDC/"
-            else
-              echo "Missing Native source directory: $ADDONS/$directory" >&2
-              exit 1
-            fi
-          done
+          GDC="packages/GDC.Native/addons/gdc"
 
           for path in \
+            "$GDC/Bytecode" \
+            "$GDC/Language" \
+            "$GDC/Project" \
+            "$GDC/Runtime" \
+            "$GDC/Versioning" \
             "$GDC/LICENSE" \
             "$GDC/plugin.cfg" \
             "$GDC/gdc_editor_plugin.gd"; do
-            test -f "$path" || {
+            test -e "$path" || {
               echo "GDC.Native is missing: $path" >&2
               exit 1
             }
